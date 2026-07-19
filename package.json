@@ -1,0 +1,65 @@
+{
+  "name": "@function-kit/canvas-poster",
+  "version": "1.0.0",
+  "description": "跨浏览器与多小程序平台的声明式 Canvas 海报绘制工具",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./web": {
+      "types": "./dist/web.d.ts",
+      "import": "./dist/web.js",
+      "require": "./dist/web.cjs"
+    },
+    "./miniprogram": {
+      "types": "./dist/miniprogram.d.ts",
+      "import": "./dist/miniprogram.js",
+      "require": "./dist/miniprogram.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "packageManager": "pnpm@11.15.0",
+  "scripts": {
+    "build": "pnpm clean && tsc -p tsconfig.bundle.json && rollup -c && tsc -p tsconfig.build.json && node scripts/clean-build.mjs",
+    "clean": "node scripts/clean.mjs",
+    "lint": "oxlint --deny-warnings",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc -p tsconfig.json",
+    "prepublishOnly": "pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm build && pnpm test:types && pnpm pack:check",
+    "pack:check": "pnpm pack --dry-run",
+    "test:types": "tsc -p tests/types/tsconfig.miniprogram.json && tsc -p tests/types/tsconfig.web.json"
+  },
+  "devDependencies": {
+    "@types/node": "26.1.1",
+    "@vitest/coverage-v8": "4.1.10",
+    "oxlint": "1.74.0",
+    "rollup": "4.62.2",
+    "typescript": "7.0.2",
+    "vitest": "4.1.10"
+  },
+  "keywords": [
+    "canvas",
+    "poster",
+    "miniprogram",
+    "typescript"
+  ],
+  "private": false
+}
