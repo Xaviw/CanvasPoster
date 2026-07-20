@@ -42,4 +42,8 @@ export class CanvasPoster<
   constructor(options: NodePosterOptions<TElements>) {
     super({ ...options, drawingAdapter: nodeDrawingAdapter })
   }
+
+  override clickHandler(_event: PosterPointerEvent): void {
+    // Node.js 服务端没有点击事件系统。
+  }
 }

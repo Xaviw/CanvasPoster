@@ -53,6 +53,7 @@
     "test:types": "tsc -p tests/types/tsconfig.core.json && tsc -p tests/types/tsconfig.miniprogram.json && tsc -p tests/types/tsconfig.node.json && tsc -p tests/types/tsconfig.web.json"
   },
   "devDependencies": {
+    "@fontsource/abel": "5.3.0",
     "@napi-rs/canvas": "1.0.2",
     "@types/node": "26.1.1",
     "@vitest/coverage-v8": "4.1.10",

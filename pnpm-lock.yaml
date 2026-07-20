@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@fontsource/abel':
+        specifier: 5.3.0
+        version: 5.3.0
       '@napi-rs/canvas':
         specifier: 1.0.2
         version: 1.0.2
@@ -61,6 +64,9 @@ packages:
 
   '@emnapi/wasi-threads@1.2.2':
     resolution: {integrity: sha512-c95qOXkHdydNKhscBTebqEC1CVAZpyqOfVfBzQ1qgzyl3gfeldUjIggDbIZgDKsHLgnsM+igH7TJ/eAasaVuMA==}
+
+  '@fontsource/abel@5.3.0':
+    resolution: {integrity: sha512-SUkI0G+yaR+NvlTKNTcf1OOOph75JET6pL+P8JJn/7teunzy3DDUexzYR65p2UlK/Bk8cdIFrhnNkD4ldk5wTg==}
 
   '@jridgewell/resolve-uri@3.1.2':
     resolution: {integrity: sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw==}
@@ -1061,6 +1067,8 @@ snapshots:
     dependencies:
       tslib: 2.8.1
     optional: true
+
+  '@fontsource/abel@5.3.0': {}
 
   '@jridgewell/resolve-uri@3.1.2': {}
 

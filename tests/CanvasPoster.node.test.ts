@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { existsSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { CanvasPoster, createCanvas, exportCanvas } from '../src/node'
@@ -9,12 +9,7 @@ import type { ElementHandler, PosterElementOptions, PosterPointerEvent } from '.
 
 const PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+XbqXWQAAAABJRU5ErkJggg=='
 const SVG_SOURCE = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="red"/></svg>'
-const FONT_PATHS = [
-  'C:\\Windows\\Fonts\\arial.ttf',
-  '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-  '/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf',
-  '/System/Library/Fonts/Supplemental/Arial.ttf',
-]
+const FONT_PATH = createRequire(import.meta.url).resolve('@fontsource/abel/files/abel-latin-400-normal.woff')
 
 describe('Node.js 服务端导出', () => {
   it('使用真实 Canvas 绘制 Poster 并导出 PNG Buffer', async () => {
@@ -70,9 +65,6 @@ describe('Node.js 服务端导出', () => {
   })
 
   it('本地字体按规范化路径复用并拒绝同名字体冲突', async () => {
-    const fontPath = FONT_PATHS.find(existsSync)
-    if (!fontPath)
-      throw new Error('测试环境中未找到可用的本地字体')
     const family = 'CanvasPosterNodeTestFont'
     const poster = new CanvasPoster({ node: createCanvas(20, 20) })
 
@@ -80,13 +72,13 @@ describe('Node.js 服务端导出', () => {
       type: 'text',
       content: 'A',
       fontFamily: family,
-      fontFamilySrc: relative(process.cwd(), fontPath),
+      fontFamilySrc: relative(process.cwd(), FONT_PATH),
     }])
     await poster.draw([{
       type: 'text',
       content: 'B',
       fontFamily: family,
-      fontFamilySrc: fontPath,
+      fontFamilySrc: FONT_PATH,
     }])
     await expect(poster.draw([{
       type: 'text',
@@ -156,6 +148,7 @@ describe('Node.js 服务端导出', () => {
     const poster = new CanvasPoster({ node: createCanvas(20, 20) })
 
     await poster.draw([{ type: 'rect', width: 20, height: 20, onClick }])
+    poster.clickHandler({ offsetX: 10, offsetY: 10 })
 
     expect(onClick).not.toHaveBeenCalled()
   })
