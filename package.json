@@ -22,6 +22,11 @@
       "import": "./dist/miniprogram.js",
       "require": "./dist/miniprogram.cjs"
     },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js",
+      "require": "./dist/node.cjs"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -45,15 +50,24 @@
     "typecheck": "tsc -p tsconfig.json",
     "prepublishOnly": "pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm build && pnpm test:types && pnpm pack:check",
     "pack:check": "pnpm pack --dry-run",
-    "test:types": "tsc -p tests/types/tsconfig.miniprogram.json && tsc -p tests/types/tsconfig.web.json"
+    "test:types": "tsc -p tests/types/tsconfig.miniprogram.json && tsc -p tests/types/tsconfig.node.json && tsc -p tests/types/tsconfig.web.json"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "1.0.2",
     "@types/node": "26.1.1",
     "@vitest/coverage-v8": "4.1.10",
     "oxlint": "1.74.0",
     "rollup": "4.62.2",
     "typescript": "7.0.2",
     "vitest": "4.1.10"
+  },
+  "peerDependencies": {
+    "@napi-rs/canvas": "^1.0.2"
+  },
+  "peerDependenciesMeta": {
+    "@napi-rs/canvas": {
+      "optional": true
+    }
   },
   "keywords": [
     "canvas",

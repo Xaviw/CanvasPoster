@@ -1,5 +1,6 @@
 const input = {
   index: '.build/index.js',
+  node: '.build/node.js',
   web: '.build/web.js',
   miniprogram: '.build/miniprogram.js',
 }
@@ -14,6 +15,7 @@ const createOutput = (format, extension) => ({
 
 export default {
   input,
+  external: ['@napi-rs/canvas'],
   output: [createOutput('es', 'js'), createOutput('cjs', 'cjs')],
   treeshake: {
     moduleSideEffects: false,
