@@ -15,7 +15,7 @@ const createOutput = (format, extension) => ({
 
 export default {
   input,
-  external: ['@napi-rs/canvas'],
+  external: id => id === '@napi-rs/canvas' || id.startsWith('node:'),
   output: [createOutput('es', 'js'), createOutput('cjs', 'cjs')],
   treeshake: {
     moduleSideEffects: false,

@@ -14,5 +14,6 @@
     "skipLibCheck": true,
     "types": ["node", "vitest/globals"]
   },
-  "include": ["src", "tests", "rollup.config.mjs", "vitest.config.ts"]
+  "include": ["src", "tests", "rollup.config.mjs", "vitest.config.ts"],
+  "exclude": ["tests/types"]
 }

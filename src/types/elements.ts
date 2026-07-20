@@ -1,25 +1,64 @@
-import type { CanvasLike, CanvasPaint, CanvasTextBaselineLike, PosterPointerEvent } from './canvas'
+import type { CanvasLike, CanvasPaint, CanvasTextBaselineLike, ElementBox, PosterPointerEvent } from './canvas'
 import type { PosterInstanceOptions } from './options'
 
 export type MaybePromise<T> = T | Promise<T>
-export type ValueByContainer = number | ((size: { containerWidth: number, containerHeight: number }) => number)
-export type ValueByContainerAndSelf = number | ((size: { containerWidth: number, containerHeight: number, selfWidth: number, selfHeight: number }) => number)
 
-export interface PosterElementCommonOptions<
+export interface ElementPlan {
+  box: ElementBox
+  render: () => void
+}
+
+export type ElementHandler<
+  TConfig extends { type: string },
+  TCanvas extends CanvasLike = CanvasLike,
+> = (
+  config: TConfig,
+  parent: ElementBox,
+  options: PosterInstanceOptions<TCanvas>,
+) => MaybePromise<ElementPlan>
+
+export type ElementHandlers<TCanvas extends CanvasLike = CanvasLike> = Record<string, ElementHandler<any, TCanvas>>
+
+export interface ParentSizeContext {
+  parentWidth: number
+  parentHeight: number
+}
+
+export interface PositionContext extends ParentSizeContext {
+  intrinsicWidth: number
+  intrinsicHeight: number
+}
+
+export interface BoxContext extends ParentSizeContext {
+  boxWidth: number
+  boxHeight: number
+}
+
+export type ParentValue = number | ((size: ParentSizeContext) => number)
+export type PositionValue = number | ((size: PositionContext) => number)
+export type BoxValue = number | ((size: BoxContext) => number)
+
+export interface PosterElementOptions<
   TEvent extends PosterPointerEvent = PosterPointerEvent,
   TCanvas extends CanvasLike = CanvasLike,
 > {
   id?: string
   relativeTo?: string
-  onClick?: (this: PosterElement<TEvent, TCanvas>, event: TEvent, options: PosterInstanceOptions<TCanvas>) => void
-  width?: ValueByContainer
-  height?: ValueByContainer
-  top?: ValueByContainer
-  right?: ValueByContainer
-  bottom?: ValueByContainer
-  left?: ValueByContainer
+  onClick?: (this: this, event: TEvent, options: PosterInstanceOptions<TCanvas>) => void
   globalAlpha?: number
   rotate?: number
+}
+
+export interface PosterPositionOptions {
+  width?: PositionValue
+  height?: PositionValue
+  top?: PositionValue
+  right?: PositionValue
+  bottom?: PositionValue
+  left?: PositionValue
+}
+
+export interface PosterShadowOptions {
   shadowOffsetX?: number
   shadowOffsetY?: number
   shadowBlur?: number
@@ -36,7 +75,7 @@ export interface PosterBorder {
   miterLimit?: number
 }
 
-export interface PosterTextCommonOptions {
+export interface PosterTextCommonOptions extends PosterShadowOptions {
   content: string
   lineHeight?: number | ((fontHeight: number) => number)
   fontSize?: number
@@ -53,16 +92,12 @@ export interface PosterTextCommonOptions {
   textStyle?: 'fill' | 'stroke'
   strokeProps?: Omit<PosterBorder, 'lineColor'>
   backgroundColor?: CanvasPaint
-  shadowOffsetX?: number
-  shadowOffsetY?: number
-  shadowBlur?: number
-  shadowColor?: string
 }
 
 export interface PosterText<
   TEvent extends PosterPointerEvent = PosterPointerEvent,
   TCanvas extends CanvasLike = CanvasLike,
-> extends Omit<PosterTextCommonOptions, 'content'>, PosterElementCommonOptions<TEvent, TCanvas> {
+> extends Omit<PosterTextCommonOptions, 'content'>, PosterElementOptions<TEvent, TCanvas>, PosterPositionOptions {
   type: 'text'
   content: string | PosterTextCommonOptions[]
   lineClamp?: number
@@ -73,42 +108,36 @@ export interface PosterText<
 export interface PosterImage<
   TEvent extends PosterPointerEvent = PosterPointerEvent,
   TCanvas extends CanvasLike = CanvasLike,
-> extends Omit<PosterElementCommonOptions<TEvent, TCanvas>, 'width' | 'height' | 'top' | 'right' | 'bottom' | 'left'> {
+> extends PosterElementOptions<TEvent, TCanvas>, PosterPositionOptions, PosterShadowOptions {
   type: 'image'
   src: string
-  width?: ValueByContainerAndSelf
-  height?: ValueByContainerAndSelf
-  top?: ValueByContainerAndSelf
-  right?: ValueByContainerAndSelf
-  bottom?: ValueByContainerAndSelf
-  left?: ValueByContainerAndSelf
-  sourceX?: ValueByContainerAndSelf
-  sourceY?: ValueByContainerAndSelf
-  sourceWidth?: ValueByContainerAndSelf
-  sourceHeight?: ValueByContainerAndSelf
+  sourceX?: PositionValue
+  sourceY?: PositionValue
+  sourceWidth?: PositionValue
+  sourceHeight?: PositionValue
   mode?: 'scaleToFill' | 'aspectFill' | 'aspectFit'
   flipX?: boolean
   flipY?: boolean
   border?: PosterBorder
-  borderRadius?: ValueByContainerAndSelf
+  borderRadius?: BoxValue
 }
 
 export interface PosterRect<
   TEvent extends PosterPointerEvent = PosterPointerEvent,
   TCanvas extends CanvasLike = CanvasLike,
-> extends PosterElementCommonOptions<TEvent, TCanvas> {
+> extends PosterElementOptions<TEvent, TCanvas>, PosterPositionOptions, PosterShadowOptions {
   type: 'rect'
   border?: PosterBorder
   backgroundColor?: CanvasPaint
-  borderRadius?: ValueByContainerAndSelf
+  borderRadius?: BoxValue
 }
 
 export interface PosterLine<
   TEvent extends PosterPointerEvent = PosterPointerEvent,
   TCanvas extends CanvasLike = CanvasLike,
-> extends Omit<PosterElementCommonOptions<TEvent, TCanvas>, 'width' | 'height' | 'top' | 'right' | 'bottom' | 'left'> {
+> extends PosterElementOptions<TEvent, TCanvas>, PosterShadowOptions {
   type: 'line'
-  points: [ValueByContainer, ValueByContainer][]
+  points: [ParentValue, ParentValue][]
   closePath?: boolean
   backgroundColor?: CanvasPaint
   lineWidth?: number
@@ -125,10 +154,8 @@ export type PosterElement<
   TCanvas extends CanvasLike = CanvasLike,
 > = PosterText<TEvent, TCanvas> | PosterImage<TEvent, TCanvas> | PosterRect<TEvent, TCanvas> | PosterLine<TEvent, TCanvas>
 export type PosterRenderFunction<TCanvas extends CanvasLike = CanvasLike> = (options: PosterInstanceOptions<TCanvas>) => MaybePromise<void>
-export type PosterElements<TCanvas extends CanvasLike = CanvasLike, TEvent extends PosterPointerEvent = PosterPointerEvent> = Array<PosterElement<TEvent, TCanvas> | PosterRenderFunction<TCanvas>>
-
-export interface PosterElementRenderContext {
-  ctx: import('./canvas').CanvasContextLike
-  width: number
-  height: number
-}
+export type PosterElements<
+  TCanvas extends CanvasLike = CanvasLike,
+  TEvent extends PosterPointerEvent = PosterPointerEvent,
+  TCustomElement = never,
+> = Array<PosterElement<TEvent, TCanvas> | TCustomElement | PosterRenderFunction<TCanvas>>

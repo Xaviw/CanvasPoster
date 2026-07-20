@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import type { CanvasContextLike, CanvasImageLike, CanvasLike, CanvasPaint, CanvasTextBaselineLike, TextMetricsLike } from '../../src/types/canvas'
+import type { DrawingPlatformAdapter } from '../../src/types/platform'
 
 export class MockCanvasContext implements CanvasContextLike {
   fillStyle: CanvasPaint = '#000'
@@ -89,6 +90,19 @@ export class MockImage implements CanvasImageLike {
 
   get src(): string {
     return this.source
+  }
+}
+
+export function createMockDrawingAdapter(canvas: MockCanvas): DrawingPlatformAdapter<MockCanvas> {
+  return {
+    resolveCanvas: () => ({
+      node: canvas,
+      width: canvas.clientWidth || canvas.width,
+      height: canvas.clientHeight || canvas.height,
+      dpr: 1,
+    }),
+    createImage: node => node.createImage(),
+    loadFont: async () => undefined,
   }
 }
 

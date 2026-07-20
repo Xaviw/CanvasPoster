@@ -1,6 +1,6 @@
 # CanvasPoster
 
-基于 TypeScript、Rollup 和 Vitest 的跨端 Canvas 海报绘制库。支持 PC / 移动浏览器，以及微信、QQ、抖音、百度、支付宝、快手、京东、小红书等小程序宿主；非标准宿主可通过统一适配器接入。
+基于 TypeScript、Rollup 和 Vitest 的跨端 Canvas 海报绘制库。支持 PC / 移动浏览器，以及微信、QQ、抖音、百度、支付宝、快手、京东、小红书等小程序宿主；非标准宿主可分别注入绘制与导出适配器。
 
 ## 安装
 
@@ -15,7 +15,7 @@ import { CanvasPoster } from '@function-kit/canvas-poster/web'
 // import { CanvasPoster } from '@function-kit/canvas-poster/miniprogram'
 ```
 
-通用入口 `@function-kit/canvas-poster` 使用不依赖 DOM 或厂商命名空间的结构类型，适合跨端源码共享。
+通用入口 `@function-kit/canvas-poster` 使用不依赖 DOM 或厂商命名空间的结构类型，适合跨端源码共享；它不探测全局环境，要求显式传入 `drawingAdapter` 或 `exportAdapter`。
 
 ## 浏览器
 
@@ -52,21 +52,34 @@ const poster = new CanvasPoster({
 await poster.draw([{ type: 'rect', width: 750, height: 1000, backgroundColor: '#fff' }])
 ```
 
-宿主 API 与常见回调形式不一致时，注入归一化适配器：
+宿主能力与常见回调形式不一致时，按需注入绘制或导出适配器：
 
 ```ts
+const drawingAdapter = {
+  resolveCanvas: async (input, component) => {
+    const { node, width, height } = await queryCanvas(input, component)
+    return { node, width, height, dpr: 3 }
+  },
+  createImage: canvas => canvas.createImage!(),
+  loadFont: async (family, source) => loadFontFace(family, source),
+}
+
 const poster = new CanvasPoster({
   node: '#poster',
-  adapter: {
-    kind: 'miniprogram',
-    platform: 'unknown',
-    selectCanvas: async selector => queryCanvas(selector),
-    getPixelRatio: () => 3,
-    createImage: canvas => canvas.createImage!(),
-    exportCanvas: async (canvas, options) => exportToFile(canvas, options),
-    saveImage: async filePath => saveToAlbum(filePath),
-  },
+  drawingAdapter,
 })
+
+const exportAdapter = {
+  async exportCanvas(canvas, options) {
+    const filePath = await exportToFile(canvas, options)
+    if (options.save)
+      await saveToAlbum(filePath)
+    return filePath
+  },
+}
+
+const canvasNode = (await queryCanvas('#poster')).node
+await saveCanvasAsImage(canvasNode, { exportAdapter })
 ```
 
 小程序声明文件只使用 `MiniProgramCanvas`、`MiniProgramApiLike` 等结构类型，不要求安装 `miniprogram-api-typings`，也不会将某一家厂商类型泄漏给其他平台。
@@ -75,13 +88,49 @@ const poster = new CanvasPoster({
 
 ### `new CanvasPoster(options, componentThis?)`
 
-`options` 保留原 API：`node`、`nodeWidth`、`nodeHeight`、`width`、`height`、`debug`、`dpr`；新增可选 `adapter`。选择器在小程序组件内使用时继续通过第二个参数传入组件实例。
+`options` 包含 `node`、`nodeWidth`、`nodeHeight`、`width`、`height`、`debug`、`dpr`、`drawingAdapter` 与实例级自定义元素注册表 `elements`。Web 和小程序入口会注入默认绘制适配器；通用入口必须显式传入。选择器在小程序组件内使用时继续通过第二个参数传入组件实例。
 
 ### `poster.draw(elements)`
 
 按数组顺序绘制。元素支持 `rect`、`line`、`image`、`text`，也支持接收实例上下文的同步或异步函数。配置元素保留 `id` / `relativeTo` 相对定位、`rotate`、`globalAlpha` 与 `onClick`。
 
 相对定位循环会抛出明确错误。点击按绘制顺序从上到下命中，并正确处理显示尺寸缩放和元素旋转。
+
+### 自定义元素
+
+注册表键必须等于配置的 `type`，并且不能覆盖 `rect`、`line`、`image` 或 `text`。`CanvasPoster` 会从构造参数推导该实例的自定义配置；未注册的类型会使本次绘制失败。
+
+```ts
+import { CanvasPoster, layoutElement } from '@function-kit/canvas-poster/web'
+import type { ElementHandler, PosterElementOptions, PosterPositionOptions } from '@function-kit/canvas-poster/web'
+
+interface Badge extends PosterElementOptions<MouseEvent, HTMLCanvasElement>, PosterPositionOptions {
+  type: 'badge'
+  color: string
+}
+
+const badge: ElementHandler<Badge, HTMLCanvasElement> = (config, parent, { ctx }) => {
+  const layout = layoutElement(config, parent, { width: 0, height: 0 }, constraints => ({
+    width: constraints.availableWidth,
+    height: 24,
+    data: undefined,
+  }))
+  return {
+    box: layout.box,
+    render: () => {
+      ctx.fillStyle = config.color
+      ctx.fillRect(layout.box.x, layout.box.y, layout.box.width, layout.box.height)
+    },
+  }
+}
+
+const poster = new CanvasPoster({ node: canvas, elements: { badge } })
+await poster.draw([{ type: 'badge', color: '#08f', left: 16, right: 16 }])
+```
+
+元素处理器接收配置、父元素盒与 `PosterInstanceOptions`，同步或异步返回 `{ box, render }`。核心根据最终元素盒统一处理 `relativeTo`、旋转、透明度、点击命中与调试框。`layoutElement` 是可选的公共纯函数；非盒状元素可以直接计算自己的元素盒。
+
+数组中的同步或异步函数属于绘制命令，不是配置式元素，因此没有元素盒、相对定位、点击命中或调试框。
 
 ### `poster.measure(content)`
 
@@ -101,7 +150,7 @@ const poster = new CanvasPoster({
 
 ### `saveCanvasAsImage(canvas, options?)`
 
-保留 `type`、`quality`、`fileName`。浏览器默认触发下载，小程序默认导出后保存到相册；新增 `save: false` 可只导出，`adapter` 可覆盖宿主能力，`revokeDelay: false` 可由调用方自行管理 Blob URL。
+支持 `type`、`quality`、`fileName` 与 `save: false`。浏览器默认触发下载，小程序默认导出后保存到相册；Web 和小程序入口会注入默认导出适配器，通用入口必须显式传入 `exportAdapter`。`revokeDelay: false` 可由调用方自行管理 Blob URL。
 
 ## 元素配置
 
@@ -110,7 +159,9 @@ const poster = new CanvasPoster({
 - `image`：源裁切、`scaleToFill` / `aspectFit` / `aspectFill`、圆角、边框、阴影、水平或垂直翻转。
 - `text`：字符串或多段样式、字体加载、换行、省略、对齐、描边、背景和装饰线。
 
-定位与尺寸属性支持数值或响应式函数。图片属性函数额外接收自身原始宽高。
+定位与尺寸属性支持数值或响应式函数。响应式函数接收 `parentWidth`、`parentHeight`、`intrinsicWidth` 与 `intrinsicHeight`；圆角函数接收父容器尺寸以及最终的 `boxWidth`、`boxHeight`。
+
+`undefined` 表示自动尺寸，显式 `0` 表示零尺寸。同时指定同一轴两侧间距且未指定尺寸时，元素会在两侧之间拉伸；指定尺寸时起始边优先。矩形自动填充剩余空间，图片按固有比例补全未约束轴，文本对齐只作用于最终文本盒内部。最终元素盒同时用于相对定位、旋转、调试框和点击命中。
 
 ## 开发验证
 

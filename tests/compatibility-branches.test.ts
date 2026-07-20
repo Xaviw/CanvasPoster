@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   CanvasPoster,
-  createBrowserAdapter,
-  createMiniProgramAdapter,
-  detectMiniProgramRuntime,
-  revokeCanvasImageUrl,
-  saveCanvasAsImage,
+  createBrowserDrawingAdapter,
+  createMiniProgramDrawingAdapter,
+  createMiniProgramExportAdapter,
 } from '../src/index'
+import { detectMiniProgramRuntime } from '../src/miniprogram'
+import { revokeCanvasImageUrl, saveCanvasAsImage } from '../src/web'
 import { getCanvasDisplaySize } from '../src/platform/browser'
 import type { MiniProgramApiLike } from '../src/types/platform'
-import { MockCanvas, MockImage, rect } from './helpers/canvas'
+import { createMockDrawingAdapter, MockCanvas, MockImage, rect } from './helpers/canvas'
 
 describe('兼容性降级分支', () => {
   afterEach(() => {
@@ -33,12 +33,11 @@ describe('兼容性降级分支', () => {
       querySelector: vi.fn((selector: string) => selector === '#ok' ? canvas : null),
       fonts: { add },
     })
-    const adapter = createBrowserAdapter()
-    expect(adapter.selectCanvas?.('#ok')).toMatchObject({ node: canvas, width: 300, height: 150 })
-    expect(() => adapter.selectCanvas?.('#missing')).toThrow('未获取到')
-    expect(adapter.getPixelRatio?.()).toBe(2.5)
-    expect(adapter.createImage?.(canvas)).toBeInstanceOf(TestImage)
-    await adapter.loadFont?.('Poster', '/font.woff2')
+    const adapter = createBrowserDrawingAdapter()
+    expect(await adapter.resolveCanvas('#ok')).toMatchObject({ node: canvas, width: 300, height: 150, dpr: 2.5 })
+    expect(() => adapter.resolveCanvas('#missing')).toThrow('未获取到')
+    expect(adapter.createImage(canvas)).toBeInstanceOf(TestImage)
+    await adapter.loadFont('Poster', '/font.woff2')
     expect(add).toHaveBeenCalledWith(expect.any(TestFontFace))
     expect(load).toHaveBeenCalledOnce()
   })
@@ -53,10 +52,10 @@ describe('兼容性降级分支', () => {
     vi.stubGlobal('document', { querySelector: () => canvas })
     vi.stubGlobal('Image', undefined)
     vi.stubGlobal('FontFace', undefined)
-    const adapter = createBrowserAdapter()
-    expect(adapter.getPixelRatio?.()).toBe(1)
-    expect(() => adapter.createImage?.(canvas)).toThrow('Image')
-    await expect(adapter.loadFont?.('Poster', '/font.woff2')).resolves.toBeUndefined()
+    const adapter = createBrowserDrawingAdapter()
+    expect(await adapter.resolveCanvas(canvas)).toMatchObject({ dpr: 1 })
+    expect(() => adapter.createImage(canvas)).toThrow('Image')
+    await expect(adapter.loadFont('Poster', '/font.woff2')).resolves.toBeUndefined()
   })
 
   it('浏览器按实际布局尺寸解析百分比样式', () => {
@@ -71,7 +70,7 @@ describe('兼容性降级分支', () => {
     const canvas = new MockCanvas()
     vi.stubGlobal('wx', { canvasToTempFilePath: vi.fn() })
     vi.stubGlobal('document', { createElement: () => ({ click: vi.fn(), href: '', download: '' }) })
-    await expect(saveCanvasAsImage(canvas, { save: false })).resolves.toBe('data:image/png;base64,mock')
+    await expect(saveCanvasAsImage(canvas as any, { save: false })).resolves.toBe('data:image/png;base64,mock')
   })
 
   it('Blob 导出会下载并按配置回收 URL', async () => {
@@ -83,7 +82,7 @@ describe('兼容性降级分支', () => {
     const revokeObjectURL = vi.fn()
     vi.stubGlobal('URL', { createObjectURL: () => 'blob:poster', revokeObjectURL })
     vi.stubGlobal('document', { createElement: () => ({ click, href: '', download: '' }) })
-    await expect(saveCanvasAsImage(canvas, { quality: 2, type: 'text/plain', revokeDelay: 20 })).resolves.toBe('blob:poster')
+    await expect(saveCanvasAsImage(canvas as any, { quality: 2, type: 'text/plain', revokeDelay: 20 })).resolves.toBe('blob:poster')
     expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/png', 1)
     expect(click).toHaveBeenCalledOnce()
     await vi.advanceTimersByTimeAsync(20)
@@ -98,9 +97,9 @@ describe('兼容性降级分支', () => {
     canvas.toDataURL = undefined
     canvas.toBlob = vi.fn(callback => callback(null))
     vi.stubGlobal('URL', { createObjectURL: vi.fn(), revokeObjectURL: vi.fn() })
-    await expect(saveCanvasAsImage(canvas, { save: false })).rejects.toThrow('导出失败')
+    await expect(saveCanvasAsImage(canvas as any, { save: false })).rejects.toThrow('导出失败')
     canvas.toBlob = undefined
-    await expect(saveCanvasAsImage(canvas, { save: false })).rejects.toThrow('不支持图片导出')
+    await expect(saveCanvasAsImage(canvas as any, { save: false })).rejects.toThrow('不支持图片导出')
   })
 
   it('小程序查询兼容 exec 回调与旧版系统信息 API', async () => {
@@ -115,31 +114,38 @@ describe('兼容性降级分支', () => {
       createSelectorQuery: () => query,
       getSystemInfoSync: () => ({ pixelRatio: 3 }),
     }
-    const adapter = createMiniProgramAdapter(api, 'qq')
-    await expect(adapter.selectCanvas?.('#canvas', scope)).resolves.toMatchObject({ node: canvas, width: 120 })
+    const adapter = createMiniProgramDrawingAdapter(api, 'qq')
+    await expect(adapter.resolveCanvas('#canvas', scope)).resolves.toMatchObject({ node: canvas, width: 120, dpr: 3 })
     expect(query.in).toHaveBeenCalledWith(scope)
-    expect(adapter.getPixelRatio?.()).toBe(3)
-    await expect(adapter.loadFont?.('Poster', '/font.woff2')).resolves.toBeUndefined()
+    await expect(adapter.loadFont('Poster', '/font.woff2')).resolves.toBeUndefined()
   })
 
   it('小程序缺少选择、图片与保存能力时分别报错', async () => {
-    const adapter = createMiniProgramAdapter({}, 'unknown')
-    await expect(adapter.selectCanvas?.('#missing')).rejects.toThrow('createSelectorQuery')
-    expect(() => adapter.createImage?.({} as any)).toThrow('createImage')
-    await expect(adapter.saveImage?.('/tmp/a.png')).rejects.toThrow('保存图片')
+    const drawingAdapter = createMiniProgramDrawingAdapter({}, 'unknown')
+    await expect(drawingAdapter.resolveCanvas('#missing')).rejects.toThrow('createSelectorQuery')
+    expect(() => drawingAdapter.createImage({} as any)).toThrow('createImage')
+    const exportAdapter = createMiniProgramExportAdapter({
+      canvasToTempFilePath: (options: any) => options.success({ tempFilePath: '/tmp/a.png' }),
+    }, 'unknown')
+    await expect(exportAdapter.exportCanvas(new MockCanvas(), {
+      type: 'image/png',
+      quality: 1,
+      save: true,
+      revokeDelay: 100,
+    })).rejects.toThrow('保存图片')
     expect(detectMiniProgramRuntime()).toBeUndefined()
   })
 
-  it('核心参数错误、未知元素和异步绘制异常均安全处理', async () => {
+  it('核心参数错误、未注册元素和异步绘制异常均明确处理', async () => {
     const invalid = new CanvasPoster(null as any)
     await expect(invalid.draw([])).rejects.toThrow('参数错误')
 
     const canvas = new MockCanvas()
-    const poster = new CanvasPoster({ node: canvas, dpr: 1 })
+    const poster = new CanvasPoster({ node: canvas, drawingAdapter: createMockDrawingAdapter(canvas), dpr: 1 })
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     await poster.draw(null as any)
-    await poster.draw([{ type: 'unknown' } as any])
-    expect(consoleError).toHaveBeenCalledTimes(2)
+    await expect(poster.draw([{ type: 'unknown' } as any])).rejects.toThrow('索引 0 未注册元素类型：unknown')
+    expect(consoleError).toHaveBeenCalledOnce()
 
     const restoreCount = canvas.context.restore.mock.calls.length
     await expect(poster.draw([async () => { throw new Error('custom failed') }])).rejects.toThrow('custom failed')
@@ -153,12 +159,12 @@ describe('元素兼容分支', () => {
   it('线条过滤非法点，并支持闭合填充和完整线型', async () => {
     const canvas = new MockCanvas()
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const poster = new CanvasPoster({ node: canvas, dpr: 1 })
+    const poster = new CanvasPoster({ node: canvas, drawingAdapter: createMockDrawingAdapter(canvas), dpr: 1 })
     await poster.draw([
       { type: 'line', points: [] },
       {
         type: 'line',
-        points: [[0, 0], [({ containerWidth }) => containerWidth, 0], [100, 50]],
+        points: [[0, 0], [({ parentWidth }) => parentWidth, 0], [100, 50]],
         closePath: true,
         backgroundColor: '#fff',
         lineWidth: 2,
@@ -177,7 +183,7 @@ describe('元素兼容分支', () => {
 
   it('图片支持自然尺寸、单边尺寸、右下定位、边框与纵向翻转', async () => {
     const canvas = new MockCanvas()
-    const poster = new CanvasPoster({ node: canvas, width: 300, height: 200, dpr: 1 })
+    const poster = new CanvasPoster({ node: canvas, drawingAdapter: createMockDrawingAdapter(canvas), width: 300, height: 200, dpr: 1 })
     await poster.draw([
       { type: 'image', src: 'mock://natural' },
       { type: 'image', src: 'mock://height', height: 50, right: 10, bottom: 10 },
@@ -193,7 +199,7 @@ describe('元素兼容分支', () => {
     const canvas = new MockCanvas()
     canvas.createImage.mockImplementation(() => { throw new Error('unsupported') })
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const poster = new CanvasPoster({ node: canvas, dpr: 1 })
+    const poster = new CanvasPoster({ node: canvas, drawingAdapter: createMockDrawingAdapter(canvas), dpr: 1 })
     await poster.draw([{ type: 'image', src: 'bad://image' }, rect()])
     expect(error).toHaveBeenCalledWith('bad://image 图片加载失败')
     expect(canvas.context.fill).toHaveBeenCalled()
@@ -201,7 +207,7 @@ describe('元素兼容分支', () => {
 
   it('图片缓存使用 20 项 LRU 上限', async () => {
     const canvas = new MockCanvas()
-    const poster = new CanvasPoster({ node: canvas, dpr: 1 })
+    const poster = new CanvasPoster({ node: canvas, drawingAdapter: createMockDrawingAdapter(canvas), dpr: 1 })
     await poster.draw(Array.from({ length: 21 }, (_, index) => ({
       type: 'image' as const,
       src: `mock://lru-${index}`,
@@ -215,7 +221,9 @@ describe('元素兼容分支', () => {
   it('字体缓存按 adapter 隔离并限制为 20 项', async () => {
     const canvas = new MockCanvas()
     const loadFont = vi.fn(async () => undefined)
-    const poster = new CanvasPoster({ node: canvas, dpr: 1, adapter: { loadFont } })
+    const drawingAdapter = createMockDrawingAdapter(canvas)
+    drawingAdapter.loadFont = loadFont
+    const poster = new CanvasPoster({ node: canvas, drawingAdapter, dpr: 1 })
     await poster.draw(Array.from({ length: 21 }, (_, index) => ({
       type: 'text' as const,
       content: 'A',
@@ -229,7 +237,7 @@ describe('元素兼容分支', () => {
   it('文本支持右对齐、描边、背景和装饰线，并兼容缺失字体边界指标', async () => {
     const canvas = new MockCanvas()
     canvas.context.measureText.mockImplementation(text => ({ width: Array.from(text).length * 8 }))
-    const poster = new CanvasPoster({ node: canvas, dpr: 1 })
+    const poster = new CanvasPoster({ node: canvas, drawingAdapter: createMockDrawingAdapter(canvas), dpr: 1 })
     await poster.draw([{
       type: 'text',
       content: [{

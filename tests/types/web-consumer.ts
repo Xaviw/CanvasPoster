@@ -1,5 +1,5 @@
-import { CanvasPoster } from '../../dist/web.js'
-import type { CanvasPaint, PosterText } from '../../dist/web.js'
+import { CanvasPoster, layoutElement } from '../../dist/web.js'
+import type { CanvasPaint, ElementHandler, PosterElementOptions, PosterPositionOptions, PosterRect, PosterText } from '../../dist/web.js'
 
 declare const canvas: HTMLCanvasElement
 declare const gradient: CanvasGradient
@@ -15,6 +15,11 @@ const text: PosterText<MouseEvent, HTMLCanvasElement> = {
     options.node.toDataURL()
   },
 }
+const rect: PosterRect<MouseEvent, HTMLCanvasElement> = {
+  type: 'rect',
+  width: ({ parentWidth, intrinsicWidth }) => parentWidth - intrinsicWidth,
+  borderRadius: ({ boxWidth, boxHeight }) => Math.min(boxWidth, boxHeight) / 2,
+}
 
 // @ts-expect-error 普通对象不是 CanvasGradient 或 CanvasPattern
 const invalidPaint: CanvasPaint = {}
@@ -22,8 +27,28 @@ const gradientPaint: CanvasPaint = gradient
 const patternPaint: CanvasPaint = pattern
 
 const metrics: Promise<TextMetrics> = poster.measure({ content: 'Canvas Poster' })
-void poster.draw([text])
+void poster.draw([rect, text])
 void metrics
 void invalidPaint
 void gradientPaint
 void patternPaint
+
+interface BadgeElement extends PosterElementOptions<MouseEvent, HTMLCanvasElement>, PosterPositionOptions {
+  type: 'badge'
+  color: string
+}
+
+const badgeHandler: ElementHandler<BadgeElement, HTMLCanvasElement> = (config, parent, options) => {
+  const layout = layoutElement(config, parent, { width: 0, height: 0 }, () => ({ width: 20, height: 10, data: undefined }))
+  return {
+    box: layout.box,
+    render: () => {
+      options.ctx.fillStyle = config.color
+      options.ctx.fillRect(layout.box.x, layout.box.y, layout.box.width, layout.box.height)
+    },
+  }
+}
+const extensiblePoster = new CanvasPoster({ node: canvas, elements: { badge: badgeHandler } })
+void extensiblePoster.draw([{ type: 'badge', color: '#0af' }])
+// @ts-expect-error Web 实例没有注册 missing 元素
+void extensiblePoster.draw([{ type: 'missing' }])

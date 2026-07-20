@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CanvasPoster, createMiniProgramAdapter, detectMiniProgramRuntime, saveCanvasAsImage } from '../src/index'
+import { CanvasPoster, createMiniProgramDrawingAdapter, createMiniProgramExportAdapter, saveCanvasAsImage } from '../src/index'
+import { detectMiniProgramRuntime } from '../src/miniprogram'
 import type { MiniProgramApiLike, MiniProgramPlatform } from '../src/types/platform'
 import { MockCanvas, rect } from './helpers/canvas'
 
@@ -23,8 +24,8 @@ describe('多小程序平台', () => {
   it('通过宿主选择器获取 Canvas，并读取 DPR', async () => {
     const canvas = new MockCanvas()
     const api = createApi(canvas)
-    const adapter = createMiniProgramAdapter(api, 'douyin')
-    const poster = new CanvasPoster({ node: '#poster', adapter })
+    const drawingAdapter = createMiniProgramDrawingAdapter(api, 'douyin')
+    const poster = new CanvasPoster({ node: '#poster', drawingAdapter })
     await poster.draw([rect()])
     expect(canvas.width).toBe(600)
     expect(canvas.height).toBe(300)
@@ -36,8 +37,8 @@ describe('多小程序平台', () => {
     async (platform) => {
       const canvas = new MockCanvas()
       const api = createApi(canvas)
-      const adapter = createMiniProgramAdapter(api, platform)
-      await expect(saveCanvasAsImage(canvas, { adapter, type: 'image/jpeg', quality: 0.8 })).resolves.toBe('/tmp/poster.jpg')
+      const exportAdapter = createMiniProgramExportAdapter(api, platform)
+      await expect(saveCanvasAsImage(canvas, { exportAdapter, type: 'image/jpeg', quality: 0.8 })).resolves.toBe('/tmp/poster.jpg')
       expect(api.canvasToTempFilePath).toHaveBeenCalledWith(expect.objectContaining({ fileType: 'jpg', quality: 0.8 }), undefined)
       expect(api.saveImageToPhotosAlbum).toHaveBeenCalledWith(expect.objectContaining({ filePath: '/tmp/poster.jpg' }))
     },
@@ -46,8 +47,8 @@ describe('多小程序平台', () => {
   it('支付宝导出显式传递画布区域和目标尺寸', async () => {
     const canvas = new MockCanvas()
     const api = createApi(canvas)
-    const adapter = createMiniProgramAdapter(api, 'alipay')
-    await saveCanvasAsImage(canvas, { adapter, save: false })
+    const exportAdapter = createMiniProgramExportAdapter(api, 'alipay')
+    await saveCanvasAsImage(canvas, { exportAdapter, save: false })
     expect(api.canvasToTempFilePath).toHaveBeenCalledWith(expect.objectContaining({
       canvas,
       x: 0,
@@ -64,32 +65,55 @@ describe('多小程序平台', () => {
     const api = createApi(canvas)
     api.saveImageToPhotosAlbum = undefined
     api.saveImage = vi.fn((options: any) => options.success())
-    const adapter = createMiniProgramAdapter(api, 'alipay')
-    await saveCanvasAsImage(canvas, { adapter })
+    const exportAdapter = createMiniProgramExportAdapter(api, 'alipay')
+    await saveCanvasAsImage(canvas, { exportAdapter })
     expect(api.saveImage).toHaveBeenCalledWith(expect.objectContaining({ url: '/tmp/poster.jpg' }))
   })
 
   it('允许关闭相册保存，并在缺少导出能力时给出明确错误', async () => {
     const canvas = new MockCanvas()
     const api = createApi(canvas)
-    const adapter = createMiniProgramAdapter(api, 'baidu')
-    await expect(saveCanvasAsImage(canvas, { adapter, save: false })).resolves.toBe('/tmp/poster.jpg')
+    const exportAdapter = createMiniProgramExportAdapter(api, 'baidu')
+    await expect(saveCanvasAsImage(canvas, { exportAdapter, save: false })).resolves.toBe('/tmp/poster.jpg')
     expect(api.saveImageToPhotosAlbum).not.toHaveBeenCalled()
 
-    const unsupported = createMiniProgramAdapter({}, 'unknown')
-    await expect(saveCanvasAsImage(canvas, { adapter: unsupported })).rejects.toThrow('canvasToTempFilePath')
+    const unsupported = createMiniProgramExportAdapter({}, 'unknown')
+    await expect(saveCanvasAsImage(canvas, { exportAdapter: unsupported })).rejects.toThrow('canvasToTempFilePath')
   })
 
   it('自定义适配器可覆盖非标准宿主能力', async () => {
     const canvas = new MockCanvas()
-    const selectCanvas = vi.fn(() => ({ node: canvas, width: 100, height: 50 }))
+    const resolveCanvas = vi.fn(() => ({ node: canvas, width: 100, height: 50, dpr: 4 }))
     const poster = new CanvasPoster({
       node: '.custom',
-      adapter: { kind: 'miniprogram', platform: 'unknown', selectCanvas, getPixelRatio: () => 4 },
+      drawingAdapter: {
+        resolveCanvas,
+        createImage: node => node.createImage(),
+        loadFont: async () => undefined,
+      },
     })
     await poster.draw([])
-    expect(selectCanvas).toHaveBeenCalledWith('.custom', undefined)
+    expect(resolveCanvas).toHaveBeenCalledWith('.custom', undefined)
     expect(canvas.width).toBe(400)
+  })
+
+  it('字体加载失败时继续绘制', async () => {
+    const canvas = new MockCanvas()
+    const api = createApi(canvas)
+    api.loadFontFace = vi.fn((options: any) => options.fail(new Error('font failed')))
+    const poster = new CanvasPoster({
+      node: canvas,
+      drawingAdapter: createMiniProgramDrawingAdapter(api, 'wechat'),
+      dpr: 1,
+    })
+
+    await expect(poster.draw([{
+      type: 'text',
+      content: 'A',
+      fontFamily: 'FailedFont',
+      fontFamilySrc: '/failed.ttf',
+    }])).resolves.toBeUndefined()
+    expect(canvas.context.fillText).toHaveBeenCalled()
   })
 })
 

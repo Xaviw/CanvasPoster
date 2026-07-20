@@ -27,9 +27,7 @@ export function loadImage<TCanvas extends CanvasLike>(src: string, options: Post
   const pending = new Promise<LoadedImage>((resolve, reject) => {
     let image: CanvasImageLike
     try {
-      image = options.adapter?.createImage?.(options.node)
-        ?? options.node.createImage?.()
-        ?? createBrowserImage()
+      image = options.drawingAdapter.createImage(options.node)
     }
     catch (error) {
       reject(error)
@@ -37,7 +35,10 @@ export function loadImage<TCanvas extends CanvasLike>(src: string, options: Post
     }
     image.onload = () => resolve({ image, width: image.width, height: image.height })
     image.onerror = error => reject(error ?? new Error(`${src} 图片加载失败`))
-    image.src = src
+    if (options.drawingAdapter.setImageSource)
+      options.drawingAdapter.setImageSource(image, src)
+    else
+      image.src = src
   }).catch((error) => {
     if (cache?.get(src) === pending)
       cache.delete(src)
@@ -50,10 +51,4 @@ export function loadImage<TCanvas extends CanvasLike>(src: string, options: Post
   }
   cache.set(src, pending)
   return pending
-}
-
-function createBrowserImage(): CanvasImageLike {
-  if (!globalThis.Image)
-    throw new Error('当前环境无法创建图片，请配置 CanvasPlatformAdapter.createImage')
-  return new Image()
 }

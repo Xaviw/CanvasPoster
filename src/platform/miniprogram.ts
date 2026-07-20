@@ -1,5 +1,5 @@
 import type { CanvasLike } from '../types/canvas'
-import type { CanvasPlatformAdapter, MiniProgramApiLike, MiniProgramCallbackResult, MiniProgramPlatform } from '../types/platform'
+import type { DrawingPlatformAdapter, ExportPlatformAdapter, MiniProgramApiLike, MiniProgramCallbackResult, MiniProgramPlatform } from '../types/platform'
 import { positiveNumber } from '../utils/value'
 
 const GLOBAL_PLATFORM_NAMES = [
@@ -56,42 +56,39 @@ export function detectMiniProgramRuntime(): { api: MiniProgramApiLike, platform:
   return undefined
 }
 
-export function createMiniProgramAdapter<TCanvas extends CanvasLike = CanvasLike>(
+export function createMiniProgramDrawingAdapter<TCanvas extends CanvasLike = CanvasLike>(
   api: MiniProgramApiLike,
   platform: MiniProgramPlatform = 'unknown',
-): CanvasPlatformAdapter<TCanvas> {
-  const strategy = HOST_STRATEGIES[platform] ?? wechatLikeStrategy
+): DrawingPlatformAdapter<TCanvas> {
   return {
-    kind: 'miniprogram',
-    platform,
-    selectCanvas(selector, component) {
-      return new Promise((resolve, reject) => {
-        if (!api.createSelectorQuery)
-          return reject(new Error(`${platform} 小程序不支持 createSelectorQuery`))
-        const query = api.createSelectorQuery()
-        const scopedQuery = component && query.in ? query.in(component) : query
-        let settled = false
-        scopedQuery.select(selector).fields({ node: true, size: true }, (result) => {
-          settled = true
-          if (!result?.node)
-            reject(new Error(`未获取到 ${selector} 节点`))
-          else
-            resolve({ node: result.node as TCanvas, width: result.width ?? 0, height: result.height ?? 0 })
-        }).exec((results) => {
-          // 部分宿主只在 exec 回调返回查询结果。
-          if (settled)
-            return
-          const result = results?.[0] as any
-          if (!result?.node)
-            reject(new Error(`未获取到 ${selector} 节点`))
-          else
-            resolve({ node: result.node as TCanvas, width: result.width ?? 0, height: result.height ?? 0 })
-        })
-      })
-    },
-    getPixelRatio() {
+    async resolveCanvas(input, component) {
+      const resolved = typeof input === 'string'
+        ? await new Promise<{ node: TCanvas, width: number, height: number }>((resolve, reject) => {
+            if (!api.createSelectorQuery)
+              return reject(new Error(`${platform} 小程序不支持 createSelectorQuery`))
+            const query = api.createSelectorQuery()
+            const scopedQuery = component && query.in ? query.in(component) : query
+            let settled = false
+            scopedQuery.select(input).fields({ node: true, size: true }, (result) => {
+              settled = true
+              if (!result?.node)
+                reject(new Error(`未获取到 ${input} 节点`))
+              else
+                resolve({ node: result.node as TCanvas, width: result.width ?? 0, height: result.height ?? 0 })
+            }).exec((results) => {
+              // 部分宿主只在 exec 回调返回查询结果。
+              if (settled)
+                return
+              const result = results?.[0] as any
+              if (!result?.node)
+                reject(new Error(`未获取到 ${input} 节点`))
+              else
+                resolve({ node: result.node as TCanvas, width: result.width ?? 0, height: result.height ?? 0 })
+            })
+          })
+        : { node: input, width: input.width, height: input.height }
       const info = api.getWindowInfo?.() ?? api.getSystemInfoSync?.()
-      return positiveNumber(info?.pixelRatio) ?? 1
+      return { ...resolved, dpr: positiveNumber(info?.pixelRatio) ?? 1 }
     },
     createImage(canvas) {
       if (!canvas.createImage)
@@ -112,8 +109,17 @@ export function createMiniProgramAdapter<TCanvas extends CanvasLike = CanvasLike
         })
       })
     },
-    exportCanvas(canvas, options) {
-      return callbackApi<string>((success, fail) => {
+  }
+}
+
+export function createMiniProgramExportAdapter<TCanvas extends CanvasLike = CanvasLike>(
+  api: MiniProgramApiLike,
+  platform: MiniProgramPlatform = 'unknown',
+): ExportPlatformAdapter<TCanvas> {
+  const strategy = HOST_STRATEGIES[platform] ?? wechatLikeStrategy
+  return {
+    async exportCanvas(canvas, options) {
+      const path = await callbackApi<string>((success, fail) => {
         if (!api.canvasToTempFilePath)
           return fail(new Error(`${platform} 小程序不支持 canvasToTempFilePath`))
         api.canvasToTempFilePath({
@@ -128,19 +134,20 @@ export function createMiniProgramAdapter<TCanvas extends CanvasLike = CanvasLike
           fail,
         }, undefined)
       })
-    },
-    saveImage(filePath) {
-      return callbackApi<void>((success, fail) => {
-        if (api.saveImageToPhotosAlbum) {
-          api.saveImageToPhotosAlbum({ filePath, success, fail })
-        }
-        else if (api.saveImage) {
-          api.saveImage({ url: filePath, filePath, success, fail })
-        }
-        else {
-          fail(new Error(`${platform} 小程序不支持保存图片到相册`))
-        }
-      })
+      if (options.save) {
+        await callbackApi<void>((success, fail) => {
+          if (api.saveImageToPhotosAlbum) {
+            api.saveImageToPhotosAlbum({ filePath: path, success, fail })
+          }
+          else if (api.saveImage) {
+            api.saveImage({ url: path, filePath: path, success, fail })
+          }
+          else {
+            fail(new Error(`${platform} 小程序不支持保存图片到相册`))
+          }
+        })
+      }
+      return path
     },
   }
 }

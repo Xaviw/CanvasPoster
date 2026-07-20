@@ -2,31 +2,31 @@ import type { CanvasImageLike, CanvasLike } from './canvas'
 
 export type MiniProgramPlatform = 'wechat' | 'qq' | 'douyin' | 'baidu' | 'alipay' | 'kuaishou' | 'jd' | 'xiaohongshu' | 'unknown'
 
-export interface ResolvedCanvas<TCanvas extends CanvasLike = CanvasLike> {
+export interface ResolvedDrawingCanvas<TCanvas extends CanvasLike = CanvasLike> {
   node: TCanvas
   width: number
   height: number
+  dpr: number
 }
 
-export interface ExportCanvasOptions {
+export interface DrawingPlatformAdapter<TCanvas extends CanvasLike = CanvasLike> {
+  resolveCanvas: (input: TCanvas | string, component?: unknown) => Promise<ResolvedDrawingCanvas<TCanvas>> | ResolvedDrawingCanvas<TCanvas>
+  createImage: (canvas: TCanvas) => CanvasImageLike
+  setImageSource?: (image: CanvasImageLike, source: string) => void
+  loadFont: (family: string, source: string) => Promise<unknown>
+  strictResourceLoading?: boolean
+}
+
+export interface PlatformExportOptions {
   type: string
   quality: number
+  fileName?: string
+  save: boolean
+  revokeDelay: number | false
 }
 
-/**
- * 不同小程序宿主的能力归一化接口。
- *
- * 宿主 API 不兼容时只需实现该接口，绘制逻辑无需感知具体平台。
- */
-export interface CanvasPlatformAdapter<TCanvas extends CanvasLike = CanvasLike> {
-  readonly kind?: 'web' | 'miniprogram'
-  readonly platform?: MiniProgramPlatform
-  selectCanvas?: (selector: string, component?: unknown) => Promise<ResolvedCanvas<TCanvas>> | ResolvedCanvas<TCanvas>
-  getPixelRatio?: () => number
-  createImage?: (canvas: TCanvas) => CanvasImageLike
-  loadFont?: (family: string, source: string) => Promise<unknown>
-  exportCanvas?: (canvas: TCanvas, options: ExportCanvasOptions) => Promise<string>
-  saveImage?: (filePath: string) => Promise<void>
+export interface ExportPlatformAdapter<TCanvas extends CanvasLike = CanvasLike> {
+  exportCanvas: (canvas: TCanvas, options: PlatformExportOptions) => Promise<string>
 }
 
 export interface MiniProgramCallbackResult {

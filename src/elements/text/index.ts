@@ -1,59 +1,52 @@
-import type { CanvasContextLike, ElementBox, TextMetricsLike } from '../../types/canvas'
-import type { PosterText, PosterTextCommonOptions } from '../../types/elements'
+import type { CanvasContextLike, CanvasLike, ElementBox, TextMetricsLike } from '../../types/canvas'
+import type { ElementPlan, PosterText, PosterTextCommonOptions } from '../../types/elements'
 import type { PosterInstanceOptions } from '../../types/options'
-import { calculateBox, resolveContainerValue } from '../../utils/position'
+import type { LayoutConstraints, Measurement } from '../../layout/index'
+import { layoutElement } from '../../layout/index'
 import { isFiniteNumber } from '../../utils/value'
 import { layoutText } from './layout'
 import type { TextLayout } from './layout'
 import { renderTextLayout } from './render'
 import { applyTextStyle, normalizeTextStyle } from './style'
 
-interface PreparedText extends PosterText {
-  layout?: TextLayout
-}
-
-export type NormalizedText = Omit<PreparedText, keyof ElementBox> & ElementBox & {
-  drawX: number
-  layoutWidth: number
-  layout: TextLayout
-}
+type PreparedText = Omit<PosterText, 'onClick'>
 
 const adapterFontCaches = new WeakMap<object, Map<string, Promise<unknown>>>()
 const FONT_CACHE_LIMIT = 20
 
-export const textPlugin = {
-  async prepare(config: PosterText, options: PosterInstanceOptions): Promise<PreparedText> {
-    const runs = Array.isArray(config.content) ? [config, ...config.content] : [config]
-    const fonts = runs
-      .map(run => [run.fontFamily, run.fontFamilySrc] as const)
-      .filter((font): font is readonly [string, string] => Boolean(font[0] && font[1]))
-    await Promise.allSettled(fonts.map(([family, source]) => loadFont(family, source, options)))
-    return config
-  },
-  calculate(config: PreparedText, parent: ElementBox, options: PosterInstanceOptions & { maxWidth: number }): NormalizedText {
-    const requested = calculateBox(config, parent)
-    const layoutWidth = requested.width > 0 ? requested.width : options.maxWidth
-    const layout = layoutText(config, options.ctx, layoutWidth)
-    const width = layout.width
-    const height = layout.height
-    const right = resolveContainerValue(config.right, parent)
-    const bottom = resolveContainerValue(config.bottom, parent)
-    let drawX = requested.x
-    let x = requested.x
-    if (requested.width <= 0 && right !== undefined)
-      drawX = parent.width - right - layoutWidth
-    if (config.textAlign === 'center')
-      x = drawX + (layoutWidth - width) / 2
-    else if (config.textAlign === 'right')
-      x = drawX + layoutWidth - width
-    let y = requested.y
-    if (requested.height <= 0 && bottom !== undefined)
-      y = parent.height - bottom - height
-    return { ...config, x, y, width, height, drawX, layoutWidth, layout }
-  },
-  render(text: NormalizedText, { ctx }: PosterInstanceOptions): void {
-    renderTextLayout(text, text.layout, { ctx, x: text.drawX, y: text.y, width: text.layoutWidth })
-  },
+export async function resolveText<TCanvas extends CanvasLike>(config: PreparedText, parent: ElementBox, options: PosterInstanceOptions<TCanvas>): Promise<ElementPlan> {
+  const prepared = await prepareText(config, options)
+  const intrinsic = layoutText(prepared, options.ctx, Number.POSITIVE_INFINITY)
+  const layout = layoutElement(prepared, parent, intrinsic, constraints => measurePreparedText(prepared, constraints, options.ctx))
+  return {
+    box: layout.box,
+    render: () => renderPreparedText(prepared, layout.box, layout.data, options.ctx),
+  }
+}
+
+export async function prepareText<TCanvas extends CanvasLike>(config: PreparedText, options: PosterInstanceOptions<TCanvas>): Promise<PreparedText> {
+  const runs = Array.isArray(config.content) ? [config, ...config.content] : [config]
+  const fonts = runs
+    .map(run => [run.fontFamily, run.fontFamilySrc] as const)
+    .filter((font): font is readonly [string, string] => Boolean(font[0] && font[1]))
+  const pending = fonts.map(([family, source]) => loadFont(family, source, options))
+  if (options.drawingAdapter.strictResourceLoading)
+    await Promise.all(pending)
+  else
+    await Promise.allSettled(pending)
+  return config
+}
+
+function measurePreparedText(config: PreparedText, constraints: LayoutConstraints, ctx: CanvasContextLike): Measurement<TextLayout> {
+  const maximumWidth = constraints.width ?? constraints.availableWidth
+  const layout = layoutText(config, ctx, maximumWidth)
+  return { width: layout.width, height: layout.height, data: layout }
+}
+
+function renderPreparedText(config: PreparedText, box: ElementBox, layout: TextLayout, ctx: CanvasContextLike): void {
+  if (box.width <= 0 || box.height <= 0)
+    return
+  renderTextLayout(config, layout, { ctx, x: box.x, y: box.y, width: box.width })
 }
 
 export function measureText(content: PosterTextCommonOptions, ctx: CanvasContextLike): TextMetricsLike {
@@ -68,10 +61,8 @@ export function measureEnhancedText(text: PosterText, ctx: CanvasContextLike, ma
   return layoutText(text, ctx, isFiniteNumber(maximumWidth) && maximumWidth > 0 ? maximumWidth : Number.POSITIVE_INFINITY)
 }
 
-function loadFont(family: string, source: string, options: PosterInstanceOptions): Promise<unknown> {
-  const adapter = options.adapter
-  if (!adapter?.loadFont)
-    return Promise.resolve()
+function loadFont<TCanvas extends CanvasLike>(family: string, source: string, options: PosterInstanceOptions<TCanvas>): Promise<unknown> {
+  const adapter = options.drawingAdapter
 
   let loadedFonts = adapterFontCaches.get(adapter)
   if (!loadedFonts) {

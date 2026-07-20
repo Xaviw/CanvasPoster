@@ -1,36 +1,46 @@
 import type { ElementBox } from '../types/canvas'
 import type { PosterRect } from '../types/elements'
+import type { ElementPlan } from '../types/elements'
+import type { PosterInstanceOptions } from '../types/options'
+import type { LayoutConstraints, Measurement } from '../layout/index'
+import { layoutElement, resolveBoxValue } from '../layout/index'
 import { applyBorderStyle, applyShadow, createRoundedRectPath, setPaint } from '../utils/context'
-import { calculateBox, resolveSelfValue } from '../utils/position'
 import { isFiniteNumber } from '../utils/value'
 
-export type NormalizedRect = Omit<PosterRect, keyof ElementBox> & ElementBox & {
-  borderRadius: number
+type RectConfig = Omit<PosterRect, 'onClick'>
+
+export function resolveRect(config: RectConfig, parent: ElementBox, { ctx }: PosterInstanceOptions): ElementPlan {
+  const layout = layoutElement(config, parent, { width: 0, height: 0 }, measureRect)
+  return {
+    box: layout.box,
+    render: () => renderRect(config, layout.box, parent, ctx),
+  }
 }
 
-export const rectPlugin = {
-  prepare(config: PosterRect): PosterRect {
-    return config
-  },
-  calculate(config: PosterRect, parent: ElementBox): NormalizedRect {
-    const box = calculateBox(config, parent, true)
-    const radius = resolveSelfValue(config.borderRadius, parent, { width: box.width, height: box.height })
-    return { ...config, ...box, borderRadius: radius !== undefined && radius >= 0 ? radius : 0 }
-  },
-  render(rect: NormalizedRect, { ctx }: { ctx: import('../types/canvas').CanvasContextLike }): void {
-    const { x, y, width, height, borderRadius, backgroundColor, border } = rect
-    if (width <= 0 || height <= 0)
-      return
+function measureRect(constraints: LayoutConstraints): Measurement<undefined> {
+  return {
+    width: constraints.availableWidth,
+    height: constraints.availableHeight,
+    data: undefined,
+  }
+}
 
-    createRoundedRectPath(ctx, { x, y, width, height }, borderRadius)
-    applyShadow(ctx, rect)
-    if (backgroundColor !== undefined) {
-      setPaint(ctx, 'fillStyle', backgroundColor)
-      ctx.fill()
-    }
-    if (border && isFiniteNumber(border.lineWidth) && border.lineWidth > 0) {
-      applyBorderStyle(ctx, border)
-      ctx.stroke()
-    }
-  },
+function renderRect(config: RectConfig, box: ElementBox, parent: ElementBox, ctx: import('../types/canvas').CanvasContextLike): void {
+  const radius = resolveBoxValue(config.borderRadius, parent, box, 'borderRadius')
+  const borderRadius = radius !== undefined && radius >= 0 ? radius : 0
+  const { x, y, width, height } = box
+  const { backgroundColor, border } = config
+  if (width <= 0 || height <= 0)
+    return
+
+  createRoundedRectPath(ctx, { x, y, width, height }, borderRadius)
+  applyShadow(ctx, config)
+  if (backgroundColor !== undefined) {
+    setPaint(ctx, 'fillStyle', backgroundColor)
+    ctx.fill()
+  }
+  if (border && isFiniteNumber(border.lineWidth) && border.lineWidth > 0) {
+    applyBorderStyle(ctx, border)
+    ctx.stroke()
+  }
 }
