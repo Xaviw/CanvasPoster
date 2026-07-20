@@ -5,7 +5,10 @@ import type { CanvasImageLike, CanvasLike } from '../types/canvas'
 import type { DrawingPlatformAdapter } from '../types/platform'
 
 export interface NodeCanvas extends CanvasLike {
-  encode: (format: 'png') => Promise<Buffer>
+  encode: {
+    (format: 'png'): Promise<Buffer>
+    (format: 'jpeg', quality?: number): Promise<Buffer>
+  }
 }
 
 const registeredFontPaths = new Map<string, string>()
@@ -44,6 +47,6 @@ export function createNodeCanvas(width: number, height: number): NodeCanvas {
   return createCanvas(width, height) as unknown as NodeCanvas
 }
 
-export function encodeNodeCanvas(canvas: NodeCanvas): Promise<Buffer> {
-  return canvas.encode('png')
+export function encodeNodeCanvas(canvas: NodeCanvas, format: 'png' | 'jpeg', quality?: number): Promise<Buffer> {
+  return format === 'png' ? canvas.encode('png') : canvas.encode('jpeg', quality)
 }

@@ -84,6 +84,40 @@ await saveCanvasAsImage(canvasNode, { exportAdapter })
 
 小程序声明文件只使用 `MiniProgramCanvas`、`MiniProgramApiLike` 等结构类型，不要求安装 `miniprogram-api-typings`，也不会将某一家厂商类型泄漏给其他平台。
 
+## Node.js 服务端导出
+
+安装主包与官方可选后端：
+
+```bash
+pnpm add @function-kit/canvas-poster @napi-rs/canvas
+```
+
+每次导出创建独立的 Canvas 和 `CanvasPoster`，绘制完成后直接获得异步 `Buffer`：
+
+```ts
+import { CanvasPoster, createCanvas, exportCanvas } from '@function-kit/canvas-poster/node'
+
+const canvas = createCanvas(750, 1000)
+const poster = new CanvasPoster({ node: canvas, dpr: 2 })
+
+await poster.draw([
+  { type: 'rect', width: 750, height: 1000, backgroundColor: '#fff' },
+  { type: 'image', src: './assets/cover.jpg', left: 40, top: 40, width: 670, height: 500, mode: 'aspectFill' },
+  { type: 'text', content: '服务端 Poster', left: 40, top: 580, fontFamily: 'Poster', fontFamilySrc: './assets/poster.ttf' },
+])
+
+const png: Buffer = await exportCanvas(canvas)
+const jpeg: Buffer = await exportCanvas(canvas, { type: 'image/jpeg', quality: 0.9 })
+```
+
+`exportCanvas` 只支持 `image/png` 和 `image/jpeg`，默认 PNG。JPEG 的 `quality` 必须满足 `0 < quality <= 1`，默认 1；PNG 接受但忽略该值。
+
+Node.js 默认 `dpr` 为 1；显式 `dpr` 只放大输出像素尺寸，不改变逻辑布局。PNG 保留 Canvas 透明度，JPEG 不会自动铺设背景；需要不透明背景时先绘制矩形。`onClick` 配置可以复用，但服务端不会执行点击处理器。库不写文件，也不提供实例池或跨请求复用。
+
+图片 `src` 保持字符串类型，支持本地路径、Data URL、可信 HTTP(S) URL和 SVG 字符串。`fontFamilySrc` 只支持本地字体文件；不提供时使用后端可见的系统字体。相对图片和字体路径均从 `process.cwd()` 解析。同一进程内，一个字体族名只能映射到一个规范化文件路径。Node.js 会让图片加载、显式字体注册和字体映射冲突直接拒绝 `draw()`，避免导出不完整 Poster。
+
+Poster 配置应视为可信应用输入。调用服务负责 URL 白名单、SSRF 防护、超时、下载大小与资源限制。不同浏览器、小程序和 Node.js 渲染引擎不保证逐像素一致；需要可复现结果时应固定 `@napi-rs/canvas` 版本并部署相同字体文件。
+
 ## API
 
 ### `new CanvasPoster(options, componentThis?)`
