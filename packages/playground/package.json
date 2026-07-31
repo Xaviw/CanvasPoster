@@ -1,0 +1,36 @@
+{
+  "name": "@xaviw/canvas-poster-playground",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview:runtime": "vite build --config vite.preview.config.ts",
+    "predev": "pnpm preview:runtime",
+    "dev": "vite",
+    "prebuild": "pnpm preview:runtime",
+    "build": "tsc -p tsconfig.json && vite build",
+    "lint": "oxlint --deny-warnings src tests e2e *.ts",
+    "test": "vitest run",
+    "pretest:e2e": "pnpm -w playground:build",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@xaviw/canvas-poster": "workspace:*",
+    "acorn": "8.17.0",
+    "astring": "1.9.0",
+    "lucide-vue-next": "1.0.0",
+    "monaco-editor": "0.56.0",
+    "prettier": "3.9.5",
+    "vue": "3.5.40"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "@vitejs/plugin-vue": "6.0.8",
+    "@types/node": "26.1.1",
+    "oxlint": "1.74.0",
+    "typescript": "7.0.2",
+    "vite": "8.1.5",
+    "vitest": "4.1.10"
+  }
+}

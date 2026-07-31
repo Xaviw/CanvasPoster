@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+      html, body, #preview { width: 100%; height: 100%; margin: 0 }
+      body { overflow: hidden; background: #eef1f3 }
+      #preview { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden }
+      canvas { display: block; max-width: 100%; max-height: 100%; box-shadow: 0 8px 28px rgb(27 39 45 / 16%) }
+    </style>
+  </head>
+  <body>
+    <main id="preview" aria-label="海报预览"></main>
+    <script src="./assets/preview-runtime.js"></script>
+  </body>
+</html>

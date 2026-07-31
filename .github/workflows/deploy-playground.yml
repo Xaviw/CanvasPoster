@@ -1,0 +1,79 @@
+name: Deploy Playground
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.15.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint workspace
+        run: pnpm --recursive --if-present lint
+
+      - name: Typecheck workspace
+        run: pnpm --recursive --if-present typecheck
+
+      - name: Test workspace
+        run: pnpm --recursive --if-present test
+
+      - name: Install Playwright browser
+        run: pnpm --filter @xaviw/canvas-poster-playground exec playwright install --with-deps chrome
+
+      - name: Test production Playground
+        run: pnpm --filter @xaviw/canvas-poster-playground test:e2e
+
+      - name: Check core coverage
+        run: pnpm test:coverage
+
+      - name: Build core
+        run: pnpm build
+
+      - name: Check public types
+        run: pnpm test:types
+
+      - name: Build Playground
+        run: pnpm --filter @xaviw/canvas-poster-playground build
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Playground
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: packages/playground/dist
+
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

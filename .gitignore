@@ -4,3 +4,5 @@ coverage
 .build
 *.tgz
 .DS_Store
+packages/playground/public/assets/
+packages/playground/test-results/

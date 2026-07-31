@@ -2,9 +2,9 @@
 
 ## 项目结构与模块组织
 
-源码位于 `src/`。`src/core/` 包含 `CanvasPoster` 的核心流程，`src/elements/` 实现各类绘制元素，`src/platform/` 隔离浏览器与小程序平台逻辑。共享类型和工具分别放在 `src/types/` 与 `src/utils/`。公共入口为 `src/index.ts`、`src/web.ts` 和 `src/miniprogram.ts`。
+仓库使用 pnpm monorepo。核心库位于 `packages/canvas-poster/`，其源码位于 `packages/canvas-poster/src/`。`src/core/` 包含 `CanvasPoster` 的核心流程，`src/elements/` 实现各类绘制元素，`src/platform/` 隔离浏览器与小程序平台逻辑。共享类型和工具分别放在 `src/types/` 与 `src/utils/`。公共入口为 `src/index.ts`、`src/web.ts` 和 `src/miniprogram.ts`。
 
-测试位于 `tests/`，可复用的 Canvas 模拟对象放在 `tests/helpers/`，包消费者类型检查放在 `tests/types/`。构建清理脚本位于 `scripts/`。不要提交生成的 `dist/`、`.build/` 和 `coverage/` 目录。
+核心测试位于 `packages/canvas-poster/tests/`，可复用的 Canvas 模拟对象放在 `tests/helpers/`，包消费者类型检查放在 `tests/types/`。核心构建清理脚本位于 `packages/canvas-poster/scripts/`。不要提交生成的 `dist/`、`.build/` 和 `coverage/` 目录。
 
 ## 构建、测试与开发命令
 
@@ -25,7 +25,7 @@
 
 ## 测试指南
 
-Vitest 在 Node 环境中运行，并发现 `tests/**/*.test.ts`。按行为或平台命名测试，例如 `CanvasPoster.web.test.ts`。为每个变更分支添加能够复现问题的最小回归测试。行、函数和语句覆盖率不得低于 85%，分支覆盖率不得低于 75%。修改公共类型时，还需更新 `tests/types/` 下的消费者用例。
+核心 Vitest 在 Node 环境中运行，并发现 `packages/canvas-poster/tests/**/*.test.ts`。按行为或平台命名测试，例如 `CanvasPoster.web.test.ts`。为每个变更分支添加能够复现问题的最小回归测试。行、函数和语句覆盖率不得低于 85%，分支覆盖率不得低于 75%。修改公共类型时，还需更新核心 package 的 `tests/types/` 消费者用例。
 
 ## 提交与拉取请求指南
 
