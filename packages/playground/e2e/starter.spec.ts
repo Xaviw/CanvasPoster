@@ -166,6 +166,19 @@ test('按元素类型提示属性并将未知属性标为非阻断警告', async
   await page.keyboard.press('Control+Home')
   await editor.getByText('src', { exact: true }).hover()
   await expect(page.locator('.monaco-hover').getByText('图片 URL、Data URL 或站点内相对路径。')).toBeVisible()
+
+  await editor.click()
+  await page.keyboard.press('Control+A')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.insertText("[{ type: 'ellipse' }]")
+  await expect(page.getByText('预览已更新')).toBeVisible()
+  await editor.click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.type(',')
+  await expect(page.locator('.suggest-widget').getByText('backgroundColor', { exact: true })).toBeVisible()
+  await expect(page.locator('.suggest-widget').getByText('borderRadius', { exact: true })).toHaveCount(0)
 })
 
 test('添加、选择、键盘排序、拖拽和删除图层', async ({ page, context }) => {
@@ -239,6 +252,49 @@ test('跨图层警告与预览命中选择保留原回调', async ({ page, conte
   expect(await frame.evaluate(() => Reflect.get(globalThis, 'topClicked'))).toBe('yes')
   expect(await frame.evaluate(() => Reflect.get(globalThis, 'bottomClicked'))).toBeUndefined()
   await expect(page.getByRole('button', { name: 'top rect', exact: true })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('添加、编辑、预览并复制椭圆配置', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/CanvasPoster/')
+  await expect(page.getByText('预览已更新')).toBeVisible()
+
+  const editor = page.locator('.monaco-editor')
+  await editor.click()
+  await page.keyboard.press('Control+A')
+  await page.keyboard.press('Backspace')
+  await page.keyboard.insertText("[{ type: 'rect', width: 750, height: 1000, backgroundColor: '#ffffff' }]")
+  await expect(page.getByText('预览已更新')).toBeVisible()
+
+  await page.getByRole('button', { name: '椭圆', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'ellipse 1 ellipse', exact: true })).toHaveAttribute('aria-pressed', 'true')
+
+  await page.getByLabel('height', { exact: true }).fill('120')
+  await page.getByLabel('height', { exact: true }).press('Tab')
+  await page.getByLabel('backgroundColor', { exact: true }).fill('#ff0000')
+  await page.getByLabel('border.lineWidth', { exact: true }).fill('3')
+  await page.getByLabel('border.lineWidth', { exact: true }).press('Tab')
+  await page.getByLabel('启用 border.lineColor').check()
+  await page.getByLabel('border.lineColor', { exact: true }).fill('#112233')
+  await expect(page.getByText('预览已更新')).toBeVisible()
+
+  const frame = page.frames().find(item => item.url().endsWith('/preview.html'))!
+  const pixels = await frame.evaluate(() => {
+    const context = document.querySelector('canvas')!.getContext('2d')!
+    return {
+      center: [...context.getImageData(160, 100, 1, 1).data],
+      corner: [...context.getImageData(41, 41, 1, 1).data],
+    }
+  })
+  expect(pixels.center.slice(0, 3)).toEqual([255, 0, 0])
+  expect(pixels.corner.slice(0, 3)).not.toEqual([255, 0, 0])
+
+  await page.getByRole('button', { name: '复制配置' }).click()
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  expect(copied).toContain("type: 'ellipse'")
+  expect(copied).toContain('height: 120')
+  expect(copied).toContain("backgroundColor: '#ff0000'")
+  expect(copied).toContain("lineColor: '#112233'")
 })
 
 test('通过表单编辑通用与矩形配置并保留代码值', async ({ page, context }) => {
@@ -682,17 +738,19 @@ test('窄屏四标签页支持完整键盘工作流', async ({ page, context }) 
   await expect(page.locator('#config-panel')).toBeHidden()
   await expect(page.locator('#code-panel')).toBeHidden()
 
-  await page.getByRole('button', { name: '文本', exact: true }).click()
+  const ellipseButton = page.getByRole('button', { name: '椭圆', exact: true })
+  await ellipseButton.focus()
+  await page.keyboard.press('Enter')
   await expect(page.locator('.layer-list li')).toHaveCount(6)
-  await expect(page.getByRole('button', { name: 'text 3 text', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'ellipse 1 ellipse', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
   const configTab = page.getByRole('tab', { name: '配置' })
   await configTab.focus()
   await page.keyboard.press('Enter')
   await expect(configTab).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('#config-panel')).toBeVisible()
-  await page.getByLabel('content', { exact: true }).fill('移动端文本')
-  await page.getByLabel('content', { exact: true }).press('Tab')
+  await page.getByLabel('width', { exact: true }).fill('280')
+  await page.getByLabel('width', { exact: true }).press('Tab')
   await expect(page.getByText('预览已更新')).toBeVisible()
 
   const previewTab = page.getByRole('tab', { name: '预览' })
@@ -706,19 +764,20 @@ test('窄屏四标签页支持完整键盘工作流', async ({ page, context }) 
   await page.keyboard.press('Enter')
   await expect(page.locator('#code-panel')).toBeVisible()
   await page.getByRole('button', { name: '复制配置' }).click()
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('移动端文本')
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("type: 'ellipse'")
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('width: 280')
 
   const layersTab = page.getByRole('tab', { name: '图层' })
   await layersTab.focus()
   await page.keyboard.press('Enter')
-  await page.getByRole('button', { name: '下移 text 3' }).click()
-  await expect(page.getByRole('button', { name: 'text 2 text', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: '下移 ellipse 1' }).click()
+  await expect(page.getByRole('button', { name: 'ellipse 1 ellipse', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await configTab.focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByLabel('content', { exact: true })).toHaveValue('移动端文本')
+  await expect(page.getByLabel('width', { exact: true })).toHaveValue('280')
   await layersTab.focus()
   await page.keyboard.press('Enter')
-  await page.getByRole('button', { name: '删除 text 2' }).click()
+  await page.getByRole('button', { name: '删除 ellipse 1' }).click()
   await expect(page.locator('.layer-list li')).toHaveCount(5)
 
   const layout = await page.evaluate(() => ({

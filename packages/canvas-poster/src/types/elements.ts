@@ -132,6 +132,15 @@ export interface PosterRect<
   borderRadius?: BoxValue
 }
 
+export interface PosterEllipse<
+  TEvent extends PosterPointerEvent = PosterPointerEvent,
+  TCanvas extends CanvasLike = CanvasLike,
+> extends PosterElementOptions<TEvent, TCanvas>, PosterPositionOptions, PosterShadowOptions {
+  type: 'ellipse'
+  border?: PosterBorder
+  backgroundColor?: CanvasPaint
+}
+
 export interface PosterLine<
   TEvent extends PosterPointerEvent = PosterPointerEvent,
   TCanvas extends CanvasLike = CanvasLike,
@@ -152,7 +161,7 @@ export interface PosterLine<
 export type PosterElement<
   TEvent extends PosterPointerEvent = PosterPointerEvent,
   TCanvas extends CanvasLike = CanvasLike,
-> = PosterText<TEvent, TCanvas> | PosterImage<TEvent, TCanvas> | PosterRect<TEvent, TCanvas> | PosterLine<TEvent, TCanvas>
+> = PosterText<TEvent, TCanvas> | PosterImage<TEvent, TCanvas> | PosterRect<TEvent, TCanvas> | PosterEllipse<TEvent, TCanvas> | PosterLine<TEvent, TCanvas>
 export type PosterRenderFunction<TCanvas extends CanvasLike = CanvasLike> = (options: PosterInstanceOptions<TCanvas>) => MaybePromise<void>
 export type PosterElements<
   TCanvas extends CanvasLike = CanvasLike,

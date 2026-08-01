@@ -5,6 +5,7 @@ import type {
   DrawingPlatformAdapter,
   ExportPlatformAdapter,
   ElementHandler,
+  PosterEllipse,
   PosterImage,
   PosterElementOptions,
   PosterOptions,
@@ -28,8 +29,9 @@ const imageElement: PosterImage = {
   src: '/poster.png',
   width: ({ parentWidth, intrinsicWidth }) => Math.min(parentWidth, intrinsicWidth),
 }
+const ellipse: PosterEllipse = { type: 'ellipse', width: 80, height: 40, backgroundColor: '#fff' }
 
-void poster.draw([imageElement])
+void poster.draw([imageElement, ellipse])
 void saveCanvasAsImage(canvas, { exportAdapter, save: false })
 
 interface BadgeElement extends PosterElementOptions {
@@ -58,3 +60,5 @@ void extensiblePoster.draw([{ type: 'missing' }])
 new CanvasPoster({ node: canvas, drawingAdapter, elements: { marker: badgeHandler } })
 // @ts-expect-error 自定义元素不得覆盖内置类型
 new CanvasPoster({ node: canvas, drawingAdapter, elements: { rect: badgeHandler } })
+// @ts-expect-error ellipse 已是内置元素类型
+new CanvasPoster({ node: canvas, drawingAdapter, elements: { ellipse: badgeHandler } })

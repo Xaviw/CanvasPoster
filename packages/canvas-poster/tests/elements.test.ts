@@ -3,6 +3,63 @@ import { CanvasPoster } from '../src/index'
 import { createMockDrawingAdapter, MockCanvas, rect } from './helpers/canvas'
 
 describe('绘制元素', () => {
+  it('椭圆按外接矩形绘制填充和边框', async () => {
+    const canvas = new MockCanvas()
+    const poster = new CanvasPoster({ node: canvas, drawingAdapter: createMockDrawingAdapter(canvas), dpr: 1 })
+
+    await poster.draw([{
+      type: 'ellipse',
+      left: 20,
+      top: 10,
+      width: 80,
+      height: 40,
+      backgroundColor: '#fff',
+      border: { lineWidth: 2, lineColor: '#000' },
+      shadowBlur: 4,
+      shadowColor: '#123456',
+    }])
+
+    expect(canvas.context.translate).toHaveBeenCalledWith(60, 30)
+    expect(canvas.context.scale).toHaveBeenCalledWith(40, 20)
+    expect(canvas.context.arcTo).toHaveBeenCalledWith(1, -1, 1, 1, 1)
+    expect(canvas.context.fill).toHaveBeenCalledOnce()
+    expect(canvas.context.stroke).toHaveBeenCalledOnce()
+    expect(canvas.context.shadowBlur).toBe(4)
+    expect(canvas.context.shadowColor).toBe('#123456')
+  })
+
+  it('椭圆复用盒布局的缺省、双侧间距、零值和负尺寸语义', async () => {
+    const canvas = new MockCanvas()
+    const poster = new CanvasPoster({ node: canvas, drawingAdapter: createMockDrawingAdapter(canvas), width: 200, height: 100, dpr: 1 })
+
+    await poster.draw([{ type: 'ellipse', left: 10, backgroundColor: '#fff' }])
+    expect(canvas.context.scale).toHaveBeenCalledWith(95, 50)
+
+    await poster.draw([{ type: 'ellipse', left: 10, right: 20, top: 5, bottom: 15, backgroundColor: '#fff' }])
+    expect(canvas.context.scale).toHaveBeenCalledWith(85, 40)
+
+    await poster.draw([{ type: 'ellipse', width: 0, height: 40, backgroundColor: '#fff' }])
+    expect(canvas.context.fill).toHaveBeenCalledTimes(2)
+
+    await expect(poster.draw([{ type: 'ellipse', width: -1 }])).rejects.toThrow('width 必须是非负数值')
+  })
+
+  it('椭圆复用相对定位、旋转和外接矩形点击命中', async () => {
+    const canvas = new MockCanvas()
+    const onClick = vi.fn()
+    const poster = new CanvasPoster({ node: canvas, drawingAdapter: createMockDrawingAdapter(canvas), width: 200, height: 100, dpr: 1 })
+
+    await poster.draw([
+      { type: 'rect', id: 'card', left: 20, top: 10, width: 100, height: 60 },
+      { type: 'ellipse', relativeTo: 'card', left: 10, top: 5, width: 80, height: 40, rotate: 90, backgroundColor: '#fff', onClick },
+    ])
+    poster.clickHandler({ offsetX: 105, offsetY: 52.5 })
+
+    expect(canvas.context.rotate).toHaveBeenCalledWith(Math.PI / 2)
+    expect(canvas.context.translate).toHaveBeenCalledWith(20, 10)
+    expect(onClick).toHaveBeenCalledOnce()
+  })
+
   it('矩形显式零尺寸不会退化为自动填充', async () => {
     const canvas = new MockCanvas()
     const poster = new CanvasPoster({ node: canvas, drawingAdapter: createMockDrawingAdapter(canvas), width: 200, height: 100, dpr: 1 })

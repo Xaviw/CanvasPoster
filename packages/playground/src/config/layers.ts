@@ -18,6 +18,7 @@ export interface Layer {
 
 const defaults: Record<LayerType, string> = {
   rect: "[{ type: 'rect', left: 40, top: 40, width: 240, height: 160, backgroundColor: '#e05a47' }]",
+  ellipse: "[{ type: 'ellipse', left: 40, top: 40, width: 240, height: 160, backgroundColor: '#e05a47' }]",
   text: "[{ type: 'text', content: '新文本', left: 40, top: 40, width: 320, fontSize: 32, color: '#172a2f' }]",
   image: "[{ type: 'image', src: './sample.png', left: 40, top: 40, width: 240, height: 180, mode: 'aspectFill' }]",
   line: "[{ type: 'line', points: [[40, 40], [280, 40]], lineWidth: 4, lineColor: '#e05a47' }]",
@@ -157,7 +158,7 @@ function warning(property: Property, message: string): SourceDiagnostic {
 }
 
 function isLayerType(value: string | undefined): value is LayerType {
-  return value === 'rect' || value === 'text' || value === 'image' || value === 'line'
+  return value === 'rect' || value === 'ellipse' || value === 'text' || value === 'image' || value === 'line'
 }
 
 async function printArray(array: import('acorn').ArrayExpression): Promise<string> {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Braces, Check, ChevronDown, ChevronRight, ChevronUp, Code2, Copy, Eye, GripVertical, Image, Layers3, Minus, RotateCcw, SlidersHorizontal, Square, Trash2, Type } from 'lucide-vue-next'
+import { Braces, Check, ChevronDown, ChevronRight, ChevronUp, Circle, Code2, Copy, Eye, GripVertical, Image, Layers3, Minus, RotateCcw, SlidersHorizontal, Square, Trash2, Type } from 'lucide-vue-next'
 import ElementConfigForm from './components/ElementConfigForm.vue'
 import { addLayer, getLayerDiagnostics, moveLayer, readLayers, removeLayer, reorderLayer } from './config/layers'
 import type { Layer, LayerType } from './config/layers'
@@ -358,6 +358,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="add-elements" aria-label="添加元素">
           <button type="button" :disabled="mutating" @click="add('rect')"><Square :size="15" />矩形</button>
+          <button type="button" :disabled="mutating" @click="add('ellipse')"><Circle :size="15" />椭圆</button>
           <button type="button" :disabled="mutating" @click="add('text')"><Type :size="15" />文本</button>
           <button type="button" :disabled="mutating" @click="add('image')"><Image :size="15" />图片</button>
           <button type="button" :disabled="mutating" @click="add('line')"><Minus :size="15" />线条</button>

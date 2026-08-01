@@ -126,13 +126,13 @@ Poster 配置应视为可信应用输入。调用服务负责 URL 白名单、SS
 
 ### `poster.draw(elements)`
 
-按数组顺序绘制。元素支持 `rect`、`line`、`image`、`text`，也支持接收实例上下文的同步或异步函数。配置元素保留 `id` / `relativeTo` 相对定位、`rotate`、`globalAlpha` 与 `onClick`。
+按数组顺序绘制。元素支持 `rect`、`ellipse`、`line`、`image`、`text`，也支持接收实例上下文的同步或异步函数。配置元素保留 `id` / `relativeTo` 相对定位、`rotate`、`globalAlpha` 与 `onClick`。
 
 相对定位循环会抛出明确错误。点击按绘制顺序从上到下命中，并正确处理显示尺寸缩放和元素旋转。
 
 ### 自定义元素
 
-注册表键必须等于配置的 `type`，并且不能覆盖 `rect`、`line`、`image` 或 `text`。`CanvasPoster` 会从构造参数推导该实例的自定义配置；未注册的类型会使本次绘制失败。
+注册表键必须等于配置的 `type`，并且不能覆盖 `rect`、`ellipse`、`line`、`image` 或 `text`。`CanvasPoster` 会从构造参数推导该实例的自定义配置；未注册的类型会使本次绘制失败。升级前已注册自定义 `ellipse` 处理器的项目需先将其改名。
 
 ```ts
 import { CanvasPoster, layoutElement } from '@xaviw/canvas-poster/web'
@@ -189,6 +189,7 @@ await poster.draw([{ type: 'badge', color: '#08f', left: 16, right: 16 }])
 ## 元素配置
 
 - `rect`：定位、尺寸、背景、边框、圆角、阴影。
+- `ellipse`：由定位和宽高形成的外接矩形定义，支持背景、边框和阴影；宽高相等时为正圆。
 - `line`：两点或多点路径、闭合填充、虚线、连接样式。
 - `image`：源裁切、`scaleToFill` / `aspectFit` / `aspectFill`、圆角、边框、阴影、水平或垂直翻转。
 - `text`：字符串或多段样式、字体加载、换行、省略、对齐、描边、背景和装饰线。

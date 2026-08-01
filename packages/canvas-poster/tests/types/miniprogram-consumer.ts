@@ -6,6 +6,7 @@ import type {
   MiniProgramPointerEvent,
   ElementHandler,
   PosterElementOptions,
+  PosterEllipse,
   PosterRect,
 } from '../../dist/miniprogram.js'
 
@@ -24,8 +25,14 @@ const element: PosterRect<MiniProgramPointerEvent, MiniProgramCanvas> = {
     options.node.createImage?.()
   },
 }
+const ellipse: PosterEllipse<MiniProgramPointerEvent, MiniProgramCanvas> = {
+  type: 'ellipse',
+  width: 80,
+  height: 40,
+  backgroundColor: '#fff',
+}
 
-void poster.draw([element])
+void poster.draw([element, ellipse])
 
 interface BadgeElement extends PosterElementOptions<MiniProgramPointerEvent, MiniProgramCanvas> {
   type: 'badge'

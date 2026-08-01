@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { addLayer, getLayerDiagnostics, moveLayer, readLayers, removeLayer, reorderLayer } from '../src/config/layers'
 
 describe('配置图层', () => {
+  it('添加可见的默认椭圆图层', async () => {
+    const added = await addLayer(`[{ type: 'rect' }]`, 'ellipse')
+
+    expect(added).toContain("type: 'ellipse'")
+    expect(added).toContain('width: 240')
+    expect(added).toContain('height: 160')
+    expect(added).toContain("backgroundColor: '#e05a47'")
+    expect(readLayers(added)[1]).toMatchObject({ type: 'ellipse', label: 'ellipse 1' })
+  })
+
   it('使用唯一 id 或相同索引和类型恢复临时图层标识', () => {
     const first = readLayers(`[{ type: 'rect' }, { type: 'text', id: 'title', content: 'A' }]`)
     const moved = readLayers(`[{ type: 'text', id: 'title', content: 'A' }, { type: 'rect' }]`, first)

@@ -3,7 +3,7 @@ import { parseConfigSource } from './source'
 import type { SourceDiagnostic } from './source'
 import type { LayerProjection } from '../shared/messages'
 
-export type ElementType = 'rect' | 'text' | 'image' | 'line'
+export type ElementType = 'rect' | 'ellipse' | 'text' | 'image' | 'line'
 
 export interface FieldDefinition {
   name: string
@@ -13,7 +13,7 @@ export interface FieldDefinition {
 }
 
 const commonFields: FieldDefinition[] = [
-  field('type', '元素类型。', "'rect'", ['rect', 'text', 'image', 'line']),
+  field('type', '元素类型。', "'rect'", ['rect', 'ellipse', 'text', 'image', 'line']),
   field('id', '供 relativeTo 引用的元素标识。', "''"),
   field('relativeTo', '相对定位所参照的元素 id。', "''"),
   field('onClick', '元素命中时执行的回调函数。', '() => {}'),
@@ -40,6 +40,13 @@ const rectFields: FieldDefinition[] = [
   field('backgroundColor', '矩形填充颜色、渐变或图案。', "'#ffffff'"),
   field('border', '矩形边框配置。', "{ lineWidth: 1, lineColor: '#000000' }"),
   field('borderRadius', '矩形圆角半径，可使用数字或尺寸函数。', '0'),
+]
+
+const ellipseFields: FieldDefinition[] = [
+  ...commonFields,
+  ...positionFields,
+  field('backgroundColor', '椭圆填充颜色、渐变或图案。', "'#ffffff'"),
+  field('border', '椭圆边框配置。', "{ lineWidth: 1, lineColor: '#000000' }"),
 ]
 
 const imageFields: FieldDefinition[] = [
@@ -97,6 +104,7 @@ const lineFields: FieldDefinition[] = [
 
 export const ELEMENT_FIELDS: Record<ElementType, readonly FieldDefinition[]> = {
   rect: rectFields,
+  ellipse: ellipseFields,
   text: textFields,
   image: imageFields,
   line: lineFields,
@@ -107,7 +115,7 @@ export function getElementType(object: ObjectExpression): ElementType | undefine
   if (property?.type !== 'Property' || property.value.type !== 'Literal')
     return undefined
   const value = property.value.value
-  return value === 'rect' || value === 'text' || value === 'image' || value === 'line' ? value : undefined
+  return value === 'rect' || value === 'ellipse' || value === 'text' || value === 'image' || value === 'line' ? value : undefined
 }
 
 export function getSchemaDiagnostics(source: string, projection?: readonly LayerProjection[]): SourceDiagnostic[] {

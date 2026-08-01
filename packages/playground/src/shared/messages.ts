@@ -7,7 +7,7 @@ export interface PreviewConnect {
 
 export interface LayerProjection {
   index: number
-  type: 'rect' | 'text' | 'image' | 'line'
+  type: 'rect' | 'ellipse' | 'text' | 'image' | 'line'
   id?: string
   relativeTo?: string
 }
@@ -94,7 +94,7 @@ function isLayerProjections(value: unknown): value is LayerProjection[] {
   return Array.isArray(value) && value.every((item) => {
     if (!isRecord(item) || !Number.isInteger(item.index) || (item.index as number) < 0)
       return false
-    if (item.type !== 'rect' && item.type !== 'text' && item.type !== 'image' && item.type !== 'line')
+    if (item.type !== 'rect' && item.type !== 'ellipse' && item.type !== 'text' && item.type !== 'image' && item.type !== 'line')
       return false
     return (item.id === undefined || typeof item.id === 'string')
       && (item.relativeTo === undefined || typeof item.relativeTo === 'string')

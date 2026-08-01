@@ -147,8 +147,8 @@ function getHover(textModel: monaco.editor.ITextModel, position: monaco.Position
 }
 
 function inferElementType(source: string): keyof typeof ELEMENT_FIELDS | undefined {
-  const match = source.match(/\btype\s*:\s*['"](rect|text|image|line)['"]/)?.[1]
-  return match === 'rect' || match === 'text' || match === 'image' || match === 'line' ? match : undefined
+  const match = source.match(/\btype\s*:\s*['"](rect|ellipse|text|image|line)['"]/)?.[1]
+  return match === 'rect' || match === 'ellipse' || match === 'text' || match === 'image' || match === 'line' ? match : undefined
 }
 
 function updateMarkers(): void {

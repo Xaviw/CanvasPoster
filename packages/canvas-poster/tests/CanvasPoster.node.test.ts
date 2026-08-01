@@ -12,6 +12,17 @@ const SVG_SOURCE = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"
 const FONT_PATH = createRequire(import.meta.url).resolve('@fontsource/abel/files/abel-latin-400-normal.woff')
 
 describe('Node.js 服务端导出', () => {
+  it('在真实 Canvas 中绘制椭圆而非外接矩形', async () => {
+    const canvas = createCanvas(100, 60)
+    const poster = new CanvasPoster({ node: canvas })
+
+    await poster.draw([{ type: 'ellipse', left: 10, top: 10, width: 80, height: 40, backgroundColor: '#ff0000' }])
+
+    const context = canvas.getContext('2d') as unknown as { getImageData: (x: number, y: number, width: number, height: number) => { data: Uint8ClampedArray } }
+    expect(context.getImageData(50, 30, 1, 1).data[3]).toBe(255)
+    expect(context.getImageData(11, 11, 1, 1).data[3]).toBe(0)
+  })
+
   it('使用真实 Canvas 绘制 Poster 并导出 PNG Buffer', async () => {
     const canvas = createCanvas(120, 80)
     const poster = new CanvasPoster({ node: canvas })

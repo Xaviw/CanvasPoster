@@ -44,6 +44,11 @@ const rectFields: Field[] = [
   number('border.lineWidth', 'border', 'lineWidth', { min: 0 }),
   number('borderRadius', 'borderRadius', { min: 0 }),
 ]
+const ellipseFields: Field[] = [
+  color('backgroundColor', 'backgroundColor'),
+  color('border.lineColor', 'border', 'lineColor'),
+  number('border.lineWidth', 'border', 'lineWidth', { min: 0 }),
+]
 
 const textFields: Field[] = [
   { ...text('content', 'content'), keepEmpty: true },
@@ -93,6 +98,10 @@ const sections = computed(() => {
   if (props.layer.type === 'rect') {
     result.push({ title: '位置与尺寸', fields: positionFields })
     result.push({ title: '矩形', fields: rectFields })
+  }
+  if (props.layer.type === 'ellipse') {
+    result.push({ title: '位置与尺寸', fields: positionFields })
+    result.push({ title: '椭圆', fields: ellipseFields })
   }
   if (props.layer.type === 'text') {
     result.push({ title: '位置与尺寸', fields: positionFields })
