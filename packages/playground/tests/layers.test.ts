@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { addLayer, getLayerDiagnostics, moveLayer, readLayers, removeLayer, reorderLayer } from '../src/config/layers'
 
 describe('配置图层', () => {
+  it('添加包含二次和三次段的默认曲线图层', async () => {
+    const added = await addLayer(`[{ type: 'rect' }]`, 'curve')
+
+    expect(added).toContain("type: 'curve'")
+    expect(added).toContain("type: 'quadratic'")
+    expect(added).toContain("type: 'cubic'")
+    expect(added).toContain("lineColor: '#e05a47'")
+    expect(readLayers(added)[1]).toMatchObject({ type: 'curve', label: 'curve 1' })
+  })
+
   it('添加可见的默认椭圆图层', async () => {
     const added = await addLayer(`[{ type: 'rect' }]`, 'ellipse')
 

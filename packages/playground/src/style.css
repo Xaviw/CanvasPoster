@@ -82,12 +82,18 @@ button, input, select, textarea { font: inherit }
 .element-form { padding: 10px 14px 18px }
 .element-form fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 10px; margin: 0 0 14px; padding: 0; border: 0 }
 .element-form legend { grid-column: 1 / -1; width: 100%; margin-bottom: 2px; padding-bottom: 6px; border-bottom: 1px solid #edf0f1; color: #526468; font-size: 11px; font-weight: 650 }
-.element-form .points-fieldset { grid-template-columns: 1fr }
+.element-form .points-fieldset, .element-form .curve-fieldset { grid-template-columns: 1fr }
 .point-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 26px 26px 26px; gap: 4px }
 .point-row input { width: 100%; min-width: 0; height: 30px; padding: 0 6px; border: 1px solid #cbd3d6 }
 .point-row button, .add-point { height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid #cbd3d6; background: #fff; color: #526468; cursor: pointer }
 .point-row button:disabled, .add-point:disabled { opacity: .35 }
 .add-point { display: flex; justify-content: center; gap: 5px }
+.curve-point { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px }
+.curve-point input, .curve-segment-header select { width: 100%; min-width: 0; height: 30px; padding: 0 6px; border: 1px solid #cbd3d6; background: #fff }
+.curve-segment { display: grid; gap: 5px; padding-left: 8px; border-left: 2px solid #d7dedf }
+.curve-segment-header { display: grid; grid-template-columns: minmax(0, 1fr) 26px 26px 26px; gap: 4px }
+.curve-segment-header button { height: 30px; display: grid; place-items: center; padding: 0; border: 1px solid #cbd3d6; background: #fff; color: #526468; cursor: pointer }
+.curve-segment-header button:disabled { opacity: .35 }
 .code-value-note { margin: 0; color: #a45b24; font-size: 11px }
 .form-field { min-width: 0; display: grid; gap: 4px; color: #526468; font-size: 11px }
 .form-field > span:first-child { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 4px }

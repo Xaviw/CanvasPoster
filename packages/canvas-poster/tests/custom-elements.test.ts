@@ -4,6 +4,18 @@ import type { ElementHandler, PosterElementOptions, PosterPointerEvent, PosterPo
 import { createMockDrawingAdapter, MockCanvas } from './helpers/canvas'
 
 describe('自定义元素', () => {
+  it('拒绝覆盖内置曲线类型', () => {
+    const canvas = new MockCanvas()
+
+    expect(() => new CanvasPoster({
+      node: canvas,
+      drawingAdapter: createMockDrawingAdapter(canvas),
+      elements: {
+        curve: () => ({ box: { x: 0, y: 0, width: 0, height: 0 }, render: () => {} }),
+      },
+    } as any)).toThrow('不能覆盖内置元素类型：curve')
+  })
+
   it('拒绝覆盖内置椭圆类型', () => {
     const canvas = new MockCanvas()
 

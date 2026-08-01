@@ -22,6 +22,7 @@ const defaults: Record<LayerType, string> = {
   text: "[{ type: 'text', content: '新文本', left: 40, top: 40, width: 320, fontSize: 32, color: '#172a2f' }]",
   image: "[{ type: 'image', src: './sample.png', left: 40, top: 40, width: 240, height: 180, mode: 'aspectFill' }]",
   line: "[{ type: 'line', points: [[40, 40], [280, 40]], lineWidth: 4, lineColor: '#e05a47' }]",
+  curve: "[{ type: 'curve', start: [40, 180], segments: [{ type: 'quadratic', control: [120, 20], end: [200, 180] }, { type: 'cubic', control1: [260, 280], control2: [340, 80], end: [420, 180] }], lineWidth: 4, lineColor: '#e05a47' }]",
 }
 
 let nextLayerKey = 1
@@ -158,7 +159,7 @@ function warning(property: Property, message: string): SourceDiagnostic {
 }
 
 function isLayerType(value: string | undefined): value is LayerType {
-  return value === 'rect' || value === 'ellipse' || value === 'text' || value === 'image' || value === 'line'
+  return value === 'rect' || value === 'ellipse' || value === 'text' || value === 'image' || value === 'line' || value === 'curve'
 }
 
 async function printArray(array: import('acorn').ArrayExpression): Promise<string> {

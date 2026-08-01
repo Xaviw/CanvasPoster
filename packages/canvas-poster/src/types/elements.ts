@@ -158,10 +158,45 @@ export interface PosterLine<
   miterLimit?: number
 }
 
+export type PosterCurvePoint = [ParentValue, ParentValue]
+
+export interface PosterQuadraticCurveSegment {
+  type: 'quadratic'
+  control: PosterCurvePoint
+  end: PosterCurvePoint
+}
+
+export interface PosterCubicCurveSegment {
+  type: 'cubic'
+  control1: PosterCurvePoint
+  control2: PosterCurvePoint
+  end: PosterCurvePoint
+}
+
+export type PosterCurveSegment = PosterQuadraticCurveSegment | PosterCubicCurveSegment
+
+export interface PosterCurve<
+  TEvent extends PosterPointerEvent = PosterPointerEvent,
+  TCanvas extends CanvasLike = CanvasLike,
+> extends PosterElementOptions<TEvent, TCanvas>, PosterShadowOptions {
+  type: 'curve'
+  start: PosterCurvePoint
+  segments: PosterCurveSegment[]
+  closePath?: boolean
+  backgroundColor?: CanvasPaint
+  lineWidth?: number
+  lineColor?: CanvasPaint
+  lineDash?: number[]
+  lineDashOffset?: number
+  lineCap?: 'butt' | 'round' | 'square'
+  lineJoin?: 'round' | 'bevel' | 'miter'
+  miterLimit?: number
+}
+
 export type PosterElement<
   TEvent extends PosterPointerEvent = PosterPointerEvent,
   TCanvas extends CanvasLike = CanvasLike,
-> = PosterText<TEvent, TCanvas> | PosterImage<TEvent, TCanvas> | PosterRect<TEvent, TCanvas> | PosterEllipse<TEvent, TCanvas> | PosterLine<TEvent, TCanvas>
+> = PosterText<TEvent, TCanvas> | PosterImage<TEvent, TCanvas> | PosterRect<TEvent, TCanvas> | PosterEllipse<TEvent, TCanvas> | PosterLine<TEvent, TCanvas> | PosterCurve<TEvent, TCanvas>
 export type PosterRenderFunction<TCanvas extends CanvasLike = CanvasLike> = (options: PosterInstanceOptions<TCanvas>) => MaybePromise<void>
 export type PosterElements<
   TCanvas extends CanvasLike = CanvasLike,

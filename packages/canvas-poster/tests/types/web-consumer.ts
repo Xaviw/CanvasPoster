@@ -1,5 +1,5 @@
 import { CanvasPoster, layoutElement } from '../../dist/web.js'
-import type { CanvasPaint, ElementHandler, PosterElementOptions, PosterEllipse, PosterPositionOptions, PosterRect, PosterText } from '../../dist/web.js'
+import type { CanvasPaint, ElementHandler, PosterCurve, PosterElementOptions, PosterEllipse, PosterPositionOptions, PosterRect, PosterText } from '../../dist/web.js'
 
 declare const canvas: HTMLCanvasElement
 declare const gradient: CanvasGradient
@@ -26,6 +26,18 @@ const ellipse: PosterEllipse<MouseEvent, HTMLCanvasElement> = {
   height: 40,
   backgroundColor: gradient,
 }
+const curve: PosterCurve<MouseEvent, HTMLCanvasElement> = {
+  type: 'curve',
+  start: [0, 40],
+  segments: [
+    { type: 'quadratic', control: [40, 0], end: [80, 40] },
+    { type: 'cubic', control1: [100, 80], control2: [140, 0], end: [160, 40] },
+  ],
+  onClick(event, options) {
+    void event.clientX
+    options.node.toDataURL()
+  },
+}
 
 // @ts-expect-error 普通对象不是 CanvasGradient 或 CanvasPattern
 const invalidPaint: CanvasPaint = {}
@@ -33,7 +45,7 @@ const gradientPaint: CanvasPaint = gradient
 const patternPaint: CanvasPaint = pattern
 
 const metrics: Promise<TextMetrics> = poster.measure({ content: 'Canvas Poster' })
-void poster.draw([rect, ellipse, text])
+void poster.draw([rect, ellipse, curve, text])
 void metrics
 void invalidPaint
 void gradientPaint

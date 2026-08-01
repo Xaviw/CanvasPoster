@@ -19,6 +19,7 @@ describe('预览消息边界', () => {
     expect(isPreviewResponse({ channel: MESSAGE_CHANNEL, type: 'failed', phase: 'evaluate', revision: 1, diagnostics: ['bad'] })).toBe(true)
     expect(isPreviewResponse({ channel: MESSAGE_CHANNEL, type: 'failed', phase: 'draw', revision: 1, diagnostics: ['bad'], layers: [{ index: 0, type: 'rect' }] })).toBe(true)
     expect(isPreviewResponse({ channel: MESSAGE_CHANNEL, type: 'rendered', revision: 1, diagnostics: [], layers: [{ index: 0, type: 'ellipse' }] })).toBe(true)
+    expect(isPreviewResponse({ channel: MESSAGE_CHANNEL, type: 'rendered', revision: 1, diagnostics: [], layers: [{ index: 0, type: 'curve' }] })).toBe(true)
     expect(isPreviewResponse({ channel: MESSAGE_CHANNEL, type: 'rendered', revision: 1, diagnostics: [], layers: [{ index: 0, type: 'triangle' }] })).toBe(false)
     expect(isPreviewResponse({ channel: MESSAGE_CHANNEL, type: 'failed', phase: 'draw', revision: 1, diagnostics: [new Error('bad')], layers: [] })).toBe(false)
   })

@@ -8,7 +8,7 @@ import 'monaco-editor/editor/contrib/hover/browser/hoverContribution.js'
 import 'monaco-editor/editor/contrib/suggest/browser/suggestController.js'
 import 'monaco-editor/languages/definitions/javascript/register.js'
 import 'monaco-editor/language/typescript/monaco.contribution.js'
-import { ELEMENT_FIELDS, findElementObject, getElementType, propertyName } from '../config/schema'
+import { ELEMENT_FIELDS, findSchemaContext, propertyName } from '../config/schema'
 import type { SourceDiagnostic } from '../config/source'
 
 const props = defineProps<{
@@ -86,12 +86,12 @@ onBeforeUnmount(() => {
 function provideCompletions(textModel: monaco.editor.ITextModel, position: monaco.Position): monaco.languages.CompletionList | undefined {
   const source = textModel.getValue()
   const offset = textModel.getOffsetAt(position)
-  const object = findElementObject(source, offset)
+  const context = findSchemaContext(source, offset)
+  const object = context?.object
   const objectStart = object?.start ?? source.lastIndexOf('{', offset)
   if (objectStart < 0)
     return undefined
-  const type = object ? getElementType(object) : inferElementType(source.slice(objectStart, offset))
-  const fields = type ? ELEMENT_FIELDS[type] : ELEMENT_FIELDS.rect.filter(item => item.name === 'type')
+  const fields = context?.fields ?? inferFields(source.slice(objectStart, offset)) ?? ELEMENT_FIELDS.rect.filter(item => item.name === 'type')
   const beforeCursor = source.slice(objectStart, offset)
   const valueMatch = beforeCursor.match(/([A-Za-z_$][\w$]*)\s*:\s*(['"]?)[^,'"}\n]*$/)
   const valueField = valueMatch && fields.find(item => item.name === valueMatch[1] && item.values)
@@ -127,15 +127,15 @@ function provideCompletions(textModel: monaco.editor.ITextModel, position: monac
 function getHover(textModel: monaco.editor.ITextModel, position: monaco.Position): monaco.languages.Hover | undefined {
   const source = textModel.getValue()
   const offset = textModel.getOffsetAt(position)
-  const object = findElementObject(source, offset)
-  const type = object && getElementType(object)
-  if (!object || !type)
+  const context = findSchemaContext(source, offset)
+  if (!context)
     return undefined
+  const { object, fields } = context
   const property = object.properties.find(item => item.type === 'Property' && item.key.start <= offset && item.key.end >= offset)
   if (property?.type !== 'Property')
     return undefined
   const name = propertyName(property)
-  const field = ELEMENT_FIELDS[type].find(item => item.name === name)
+  const field = fields.find(item => item.name === name)
   if (!field)
     return undefined
   return {
@@ -146,9 +146,9 @@ function getHover(textModel: monaco.editor.ITextModel, position: monaco.Position
   }
 }
 
-function inferElementType(source: string): keyof typeof ELEMENT_FIELDS | undefined {
-  const match = source.match(/\btype\s*:\s*['"](rect|ellipse|text|image|line)['"]/)?.[1]
-  return match === 'rect' || match === 'ellipse' || match === 'text' || match === 'image' || match === 'line' ? match : undefined
+function inferFields(source: string) {
+  const match = source.match(/\btype\s*:\s*['"](rect|ellipse|text|image|line|curve)['"]/)?.[1]
+  return match && Object.hasOwn(ELEMENT_FIELDS, match) ? ELEMENT_FIELDS[match as keyof typeof ELEMENT_FIELDS] : undefined
 }
 
 function updateMarkers(): void {

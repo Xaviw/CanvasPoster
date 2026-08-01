@@ -6,6 +6,7 @@ import type {
   MiniProgramPointerEvent,
   ElementHandler,
   PosterElementOptions,
+  PosterCurve,
   PosterEllipse,
   PosterRect,
 } from '../../dist/miniprogram.js'
@@ -31,8 +32,20 @@ const ellipse: PosterEllipse<MiniProgramPointerEvent, MiniProgramCanvas> = {
   height: 40,
   backgroundColor: '#fff',
 }
+const curve: PosterCurve<MiniProgramPointerEvent, MiniProgramCanvas> = {
+  type: 'curve',
+  start: [({ parentWidth }) => parentWidth / 10, 40],
+  segments: [
+    { type: 'quadratic', control: [40, 0], end: [80, 40] },
+    { type: 'cubic', control1: [100, 80], control2: [140, 0], end: [160, 40] },
+  ],
+  onClick(event, instance) {
+    void event.detail
+    instance.node.createImage?.()
+  },
+}
 
-void poster.draw([element, ellipse])
+void poster.draw([element, ellipse, curve])
 
 interface BadgeElement extends PosterElementOptions<MiniProgramPointerEvent, MiniProgramCanvas> {
   type: 'badge'

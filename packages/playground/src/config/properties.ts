@@ -4,7 +4,7 @@ import type { Expression, ObjectExpression, Property } from 'acorn'
 import { normalizeConfigSource, parseConfigSource } from './source'
 import { propertyName } from './schema'
 
-export type FormValue = string | number | boolean | number[] | number[][]
+export type FormValue = string | number | boolean | FormValue[] | { [key: string]: FormValue }
 
 export interface FormProperty {
   value?: FormValue
@@ -60,20 +60,27 @@ function literalValue(node: Expression | undefined): FormValue | undefined {
     return node.value
   if (node.type === 'UnaryExpression' && (node.operator === '-' || node.operator === '+') && node.argument.type === 'Literal' && typeof node.argument.value === 'number')
     return node.operator === '-' ? -node.argument.value : node.argument.value
-  if (node.type !== 'ArrayExpression')
+  if (node.type === 'ArrayExpression') {
+    const values = node.elements.map((element) => {
+      if (!element || element.type === 'SpreadElement')
+        return undefined
+      return literalValue(element)
+    })
+    return values.some(value => value === undefined) ? undefined : values as FormValue[]
+  }
+  if (node.type !== 'ObjectExpression')
     return undefined
-  const values = node.elements.map((element) => {
-    if (!element || element.type === 'SpreadElement')
+  const value: Record<string, FormValue> = {}
+  for (const item of node.properties) {
+    if (item.type !== 'Property' || item.kind !== 'init' || item.method || item.value.type === 'FunctionExpression')
       return undefined
-    return literalValue(element)
-  })
-  if (values.some(value => value === undefined))
-    return undefined
-  if (values.every(value => typeof value === 'number'))
-    return values as number[]
-  if (values.every(value => Array.isArray(value) && value.every(item => typeof item === 'number')))
-    return values as number[][]
-  return undefined
+    const name = propertyName(item)
+    const itemValue = literalValue(item.value as Expression)
+    if (name === undefined || itemValue === undefined)
+      return undefined
+    value[name] = itemValue
+  }
+  return value
 }
 
 function setPath(object: ObjectExpression, path: readonly string[], value: Expression): void {

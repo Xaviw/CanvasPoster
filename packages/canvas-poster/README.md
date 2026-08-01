@@ -126,13 +126,13 @@ Poster 配置应视为可信应用输入。调用服务负责 URL 白名单、SS
 
 ### `poster.draw(elements)`
 
-按数组顺序绘制。元素支持 `rect`、`ellipse`、`line`、`image`、`text`，也支持接收实例上下文的同步或异步函数。配置元素保留 `id` / `relativeTo` 相对定位、`rotate`、`globalAlpha` 与 `onClick`。
+按数组顺序绘制。元素支持 `rect`、`ellipse`、`line`、`curve`、`image`、`text`，也支持接收实例上下文的同步或异步函数。配置元素保留 `id` / `relativeTo` 相对定位、`rotate`、`globalAlpha` 与 `onClick`。
 
 相对定位循环会抛出明确错误。点击按绘制顺序从上到下命中，并正确处理显示尺寸缩放和元素旋转。
 
 ### 自定义元素
 
-注册表键必须等于配置的 `type`，并且不能覆盖 `rect`、`ellipse`、`line`、`image` 或 `text`。`CanvasPoster` 会从构造参数推导该实例的自定义配置；未注册的类型会使本次绘制失败。升级前已注册自定义 `ellipse` 处理器的项目需先将其改名。
+注册表键必须等于配置的 `type`，并且不能覆盖 `rect`、`ellipse`、`line`、`curve`、`image` 或 `text`。`CanvasPoster` 会从构造参数推导该实例的自定义配置；未注册的类型会使本次绘制失败。升级前已注册自定义 `curve` 处理器的项目需先将其改名。
 
 ```ts
 import { CanvasPoster, layoutElement } from '@xaviw/canvas-poster/web'
@@ -191,10 +191,26 @@ await poster.draw([{ type: 'badge', color: '#08f', left: 16, right: 16 }])
 - `rect`：定位、尺寸、背景、边框、圆角、阴影。
 - `ellipse`：由定位和宽高形成的外接矩形定义，支持背景、边框和阴影；宽高相等时为正圆。
 - `line`：两点或多点路径、闭合填充、虚线、连接样式。
+- `curve`：从 `start` 开始连接多个二次或三次贝塞尔段，支持闭合填充、虚线、连接样式和阴影；控制点不会被自动平滑或修改。
 - `image`：源裁切、`scaleToFill` / `aspectFit` / `aspectFill`、圆角、边框、阴影、水平或垂直翻转。
 - `text`：字符串或多段样式、字体加载、换行、省略、对齐、描边、背景和装饰线。
 
 定位与尺寸属性支持数值或响应式函数。响应式函数接收 `parentWidth`、`parentHeight`、`intrinsicWidth` 与 `intrinsicHeight`；圆角函数接收父容器尺寸以及最终的 `boxWidth`、`boxHeight`。
+
+```ts
+await poster.draw([{
+  type: 'curve',
+  start: [40, 180],
+  segments: [
+    { type: 'quadratic', control: [120, 20], end: [200, 180] },
+    { type: 'cubic', control1: [260, 280], control2: [340, 80], end: [420, 180] },
+  ],
+  lineWidth: 4,
+  lineColor: '#e05a47',
+}])
+```
+
+每段从上一段终点继续，`closePath: true` 时连接最终终点与起点；同时设置 `backgroundColor` 才会填充闭合区域。
 
 `undefined` 表示自动尺寸，显式 `0` 表示零尺寸。同时指定同一轴两侧间距且未指定尺寸时，元素会在两侧之间拉伸；指定尺寸时起始边优先。矩形自动填充剩余空间，图片按固有比例补全未约束轴，文本对齐只作用于最终文本盒内部。最终元素盒同时用于相对定位、旋转、调试框和点击命中。
 

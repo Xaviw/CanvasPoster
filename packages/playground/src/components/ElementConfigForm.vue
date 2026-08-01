@@ -16,6 +16,11 @@ interface Field {
   keepEmpty?: boolean
 }
 
+type PointValue = [number, number]
+type CurveFormSegment =
+  | { type: 'quadratic', control: PointValue, end: PointValue }
+  | { type: 'cubic', control1: PointValue, control2: PointValue, end: PointValue }
+
 const props = defineProps<{
   source: string
   layer: Layer
@@ -113,6 +118,8 @@ const sections = computed(() => {
   }
   if (props.layer.type === 'line')
     result.push({ title: '线条', fields: lineFields })
+  if (props.layer.type === 'curve')
+    result.push({ title: '曲线样式', fields: lineFields })
   return result
 })
 
@@ -121,6 +128,16 @@ const points = computed(() => {
   return Array.isArray(value) && value.every(point => Array.isArray(point)) ? value as number[][] : undefined
 })
 const pointsCodeValue = computed(() => readElementProperty(props.source, props.layer.index, ['points']).codeValue)
+const curveStart = computed(() => {
+  const value = readElementProperty(props.source, props.layer.index, ['start']).value
+  return isPoint(value) ? value : undefined
+})
+const curveStartCodeValue = computed(() => readElementProperty(props.source, props.layer.index, ['start']).codeValue)
+const curveSegments = computed(() => {
+  const value = readElementProperty(props.source, props.layer.index, ['segments']).value
+  return Array.isArray(value) && value.every(isCurveSegment) ? value : undefined
+})
+const curveSegmentsCodeValue = computed(() => readElementProperty(props.source, props.layer.index, ['segments']).codeValue)
 
 function property(field: Field) {
   return readElementProperty(props.source, props.layer.index, field.path)
@@ -196,6 +213,79 @@ function movePoint(index: number, offset: -1 | 1): void {
   emit('update', ['points'], next)
 }
 
+function updateCurveStart(axis: 0 | 1, event: Event): void {
+  const next: PointValue = [...(curveStart.value ?? [0, 0])]
+  next[axis] = Number((event.target as HTMLInputElement).value)
+  emit('update', ['start'], next)
+}
+
+function addCurveSegment(): void {
+  const segments = cloneCurveSegments()
+  const start = segments.at(-1)?.end ?? curveStart.value ?? [0, 0]
+  segments.push({
+    type: 'quadratic',
+    control: [start[0] + 40, start[1] - 40],
+    end: [start[0] + 80, start[1]],
+  })
+  emit('update', ['segments'], segments)
+}
+
+function updateCurveSegmentType(index: number, event: Event): void {
+  const segments = cloneCurveSegments()
+  const segment = segments[index]
+  if (!segment)
+    return
+  if ((event.target as HTMLSelectElement).value === 'cubic' && segment.type === 'quadratic') {
+    segments[index] = { type: 'cubic', control1: [...segment.control], control2: [...segment.control], end: [...segment.end] }
+  }
+  else if ((event.target as HTMLSelectElement).value === 'quadratic' && segment.type === 'cubic') {
+    segments[index] = { type: 'quadratic', control: [...segment.control1], end: [...segment.end] }
+  }
+  emit('update', ['segments'], segments)
+}
+
+function updateCurvePoint(index: number, name: 'control' | 'control1' | 'control2' | 'end', axis: 0 | 1, event: Event): void {
+  const segments = cloneCurveSegments()
+  const segment = segments[index]
+  if (!segment || !(name in segment))
+    return
+  const point = [...segment[name as keyof typeof segment] as PointValue] as PointValue
+  point[axis] = Number((event.target as HTMLInputElement).value)
+  Object.assign(segment, { [name]: point })
+  emit('update', ['segments'], segments)
+}
+
+function deleteCurveSegment(index: number): void {
+  emit('update', ['segments'], (curveSegments.value ?? []).filter((_, segmentIndex) => segmentIndex !== index))
+}
+
+function moveCurveSegment(index: number, offset: -1 | 1): void {
+  const segments = cloneCurveSegments()
+  const target = index + offset
+  ;[segments[index], segments[target]] = [segments[target]!, segments[index]!]
+  emit('update', ['segments'], segments)
+}
+
+function cloneCurveSegments(): CurveFormSegment[] {
+  return (curveSegments.value ?? []).map(segment => segment.type === 'quadratic'
+    ? { type: segment.type, control: [...segment.control], end: [...segment.end] }
+    : { type: segment.type, control1: [...segment.control1], control2: [...segment.control2], end: [...segment.end] })
+}
+
+function isPoint(value: FormValue | undefined): value is PointValue {
+  return Array.isArray(value) && value.length === 2 && value.every(item => typeof item === 'number' && Number.isFinite(item))
+}
+
+function isCurveSegment(value: FormValue): value is CurveFormSegment {
+  if (Array.isArray(value) || typeof value !== 'object')
+    return false
+  if (value.type === 'quadratic')
+    return isPoint(value.control) && isPoint(value.end)
+  if (value.type === 'cubic')
+    return isPoint(value.control1) && isPoint(value.control2) && isPoint(value.end)
+  return false
+}
+
 function colorValue(field: Field): string | undefined {
   const value = property(field).value
   return typeof value === 'string' && /^#[\da-f]{6}$/i.test(value) ? value : undefined
@@ -207,7 +297,9 @@ function toggleColor(field: Field, event: Event): void {
 
 function isCodeValue(field: Field): boolean {
   const current = property(field)
-  return current.codeValue || (field.kind === 'color' && current.value !== undefined && !colorValue(field))
+  return current.codeValue
+    || (current.value !== undefined && field.kind !== 'number-list' && typeof current.value === 'object')
+    || (field.kind === 'color' && current.value !== undefined && !colorValue(field))
 }
 
 function text(label: string, ...path: string[]): Field {
@@ -245,6 +337,45 @@ function boolean(label: string, ...path: string[]): Field {
         <button type="button" :disabled="disabled" :aria-label="`删除点 ${index + 1}`" @click="deletePoint(index)"><Trash2 :size="14" /></button>
       </div>
       <button type="button" class="add-point" :disabled="disabled" @click="addPoint"><Plus :size="14" />添加点</button>
+    </fieldset>
+    <fieldset v-if="layer.type === 'curve'" class="curve-fieldset">
+      <legend>曲线路径</legend>
+      <p v-if="curveStartCodeValue" class="code-value-note">起点由代码控制</p>
+      <div class="curve-point">
+        <input type="number" :value="curveStart?.[0]" step="any" :disabled="disabled || curveStartCodeValue" aria-label="曲线起点 X" @change="updateCurveStart(0, $event)">
+        <input type="number" :value="curveStart?.[1]" step="any" :disabled="disabled || curveStartCodeValue" aria-label="曲线起点 Y" @change="updateCurveStart(1, $event)">
+      </div>
+      <p v-if="curveSegmentsCodeValue" class="code-value-note">曲线段由代码控制</p>
+      <section v-for="(segment, index) in curveSegments" :key="index" class="curve-segment">
+        <div class="curve-segment-header">
+          <select :value="segment.type" :disabled="disabled" :aria-label="`曲线段 ${index + 1} 类型`" @change="updateCurveSegmentType(index, $event)">
+            <option value="quadratic">二次</option>
+            <option value="cubic">三次</option>
+          </select>
+          <button type="button" :disabled="disabled || index === 0" :aria-label="`上移曲线段 ${index + 1}`" @click="moveCurveSegment(index, -1)"><ArrowUp :size="14" /></button>
+          <button type="button" :disabled="disabled || index === curveSegments.length - 1" :aria-label="`下移曲线段 ${index + 1}`" @click="moveCurveSegment(index, 1)"><ArrowDown :size="14" /></button>
+          <button type="button" :disabled="disabled" :aria-label="`删除曲线段 ${index + 1}`" @click="deleteCurveSegment(index)"><Trash2 :size="14" /></button>
+        </div>
+        <div v-if="segment.type === 'quadratic'" class="curve-point">
+          <input type="number" :value="segment.control[0]" step="any" :disabled="disabled" :aria-label="`曲线段 ${index + 1} 控制点 X`" @change="updateCurvePoint(index, 'control', 0, $event)">
+          <input type="number" :value="segment.control[1]" step="any" :disabled="disabled" :aria-label="`曲线段 ${index + 1} 控制点 Y`" @change="updateCurvePoint(index, 'control', 1, $event)">
+        </div>
+        <template v-else>
+          <div class="curve-point">
+            <input type="number" :value="segment.control1[0]" step="any" :disabled="disabled" :aria-label="`曲线段 ${index + 1} 控制点 1 X`" @change="updateCurvePoint(index, 'control1', 0, $event)">
+            <input type="number" :value="segment.control1[1]" step="any" :disabled="disabled" :aria-label="`曲线段 ${index + 1} 控制点 1 Y`" @change="updateCurvePoint(index, 'control1', 1, $event)">
+          </div>
+          <div class="curve-point">
+            <input type="number" :value="segment.control2[0]" step="any" :disabled="disabled" :aria-label="`曲线段 ${index + 1} 控制点 2 X`" @change="updateCurvePoint(index, 'control2', 0, $event)">
+            <input type="number" :value="segment.control2[1]" step="any" :disabled="disabled" :aria-label="`曲线段 ${index + 1} 控制点 2 Y`" @change="updateCurvePoint(index, 'control2', 1, $event)">
+          </div>
+        </template>
+        <div class="curve-point">
+          <input type="number" :value="segment.end[0]" step="any" :disabled="disabled" :aria-label="`曲线段 ${index + 1} 终点 X`" @change="updateCurvePoint(index, 'end', 0, $event)">
+          <input type="number" :value="segment.end[1]" step="any" :disabled="disabled" :aria-label="`曲线段 ${index + 1} 终点 Y`" @change="updateCurvePoint(index, 'end', 1, $event)">
+        </div>
+      </section>
+      <button type="button" class="add-point" :disabled="disabled || curveSegmentsCodeValue" @click="addCurveSegment"><Plus :size="14" />添加曲线段</button>
     </fieldset>
     <fieldset v-for="section in sections" :key="section.title">
       <legend>{{ section.title }}</legend>

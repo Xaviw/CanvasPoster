@@ -29,6 +29,8 @@ export class MockCanvasContext implements CanvasContextLike {
   closePath = vi.fn()
   moveTo = vi.fn()
   lineTo = vi.fn()
+  quadraticCurveTo = vi.fn()
+  bezierCurveTo = vi.fn()
   arcTo = vi.fn()
   clip = vi.fn()
   fill = vi.fn()

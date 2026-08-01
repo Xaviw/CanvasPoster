@@ -1,11 +1,13 @@
 import { CanvasPoster, saveCanvasAsImage } from '../../dist/index.js'
 import type {
   CanvasImageLike,
+  CanvasContextLike,
   CanvasLike,
   DrawingPlatformAdapter,
   ExportPlatformAdapter,
   ElementHandler,
   PosterEllipse,
+  PosterCurve,
   PosterImage,
   PosterElementOptions,
   PosterOptions,
@@ -13,6 +15,8 @@ import type {
 
 declare const canvas: CanvasLike
 declare const image: CanvasImageLike
+declare const legacyContext: Omit<CanvasContextLike, 'quadraticCurveTo' | 'bezierCurveTo'>
+const compatibleContext: CanvasContextLike = legacyContext
 
 const drawingAdapter: DrawingPlatformAdapter = {
   resolveCanvas: () => ({ node: canvas, width: 300, height: 150, dpr: 2 }),
@@ -30,9 +34,18 @@ const imageElement: PosterImage = {
   width: ({ parentWidth, intrinsicWidth }) => Math.min(parentWidth, intrinsicWidth),
 }
 const ellipse: PosterEllipse = { type: 'ellipse', width: 80, height: 40, backgroundColor: '#fff' }
+const curve: PosterCurve = {
+  type: 'curve',
+  start: [({ parentWidth }) => parentWidth / 10, 40],
+  segments: [
+    { type: 'quadratic', control: [80, 10], end: [120, 40] },
+    { type: 'cubic', control1: [150, 80], control2: [180, 0], end: [220, 40] },
+  ],
+}
 
-void poster.draw([imageElement, ellipse])
+void poster.draw([imageElement, ellipse, curve])
 void saveCanvasAsImage(canvas, { exportAdapter, save: false })
+void compatibleContext
 
 interface BadgeElement extends PosterElementOptions {
   type: 'badge'
@@ -62,3 +75,27 @@ new CanvasPoster({ node: canvas, drawingAdapter, elements: { marker: badgeHandle
 new CanvasPoster({ node: canvas, drawingAdapter, elements: { rect: badgeHandler } })
 // @ts-expect-error ellipse 已是内置元素类型
 new CanvasPoster({ node: canvas, drawingAdapter, elements: { ellipse: badgeHandler } })
+// @ts-expect-error curve 已是内置元素类型
+new CanvasPoster({ node: canvas, drawingAdapter, elements: { curve: badgeHandler } })
+
+const invalidQuadratic: PosterCurve = {
+  type: 'curve',
+  start: [0, 0],
+  // @ts-expect-error quadratic 段必须提供 control
+  segments: [{ type: 'quadratic', end: [10, 10] }],
+}
+const invalidCubic: PosterCurve = {
+  type: 'curve',
+  start: [0, 0],
+  // @ts-expect-error cubic 段必须提供 control2
+  segments: [{ type: 'cubic', control1: [2, 2], end: [10, 10] }],
+}
+const invalidSegment: PosterCurve = {
+  type: 'curve',
+  start: [0, 0],
+  // @ts-expect-error 不支持未知曲线段类型
+  segments: [{ type: 'arc', end: [10, 10] }],
+}
+void invalidQuadratic
+void invalidCubic
+void invalidSegment

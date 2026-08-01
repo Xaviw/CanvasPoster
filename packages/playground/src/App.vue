@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Braces, Check, ChevronDown, ChevronRight, ChevronUp, Circle, Code2, Copy, Eye, GripVertical, Image, Layers3, Minus, RotateCcw, SlidersHorizontal, Square, Trash2, Type } from 'lucide-vue-next'
+import { Braces, Check, ChevronDown, ChevronRight, ChevronUp, Circle, Code2, Copy, Eye, GripVertical, Image, Layers3, Minus, RotateCcw, SlidersHorizontal, Spline, Square, Trash2, Type } from 'lucide-vue-next'
 import ElementConfigForm from './components/ElementConfigForm.vue'
 import { addLayer, getLayerDiagnostics, moveLayer, readLayers, removeLayer, reorderLayer } from './config/layers'
 import type { Layer, LayerType } from './config/layers'
@@ -362,6 +362,7 @@ onBeforeUnmount(() => {
           <button type="button" :disabled="mutating" @click="add('text')"><Type :size="15" />文本</button>
           <button type="button" :disabled="mutating" @click="add('image')"><Image :size="15" />图片</button>
           <button type="button" :disabled="mutating" @click="add('line')"><Minus :size="15" />线条</button>
+          <button type="button" :disabled="mutating" @click="add('curve')"><Spline :size="15" />曲线</button>
         </div>
         <ol class="layer-list">
           <li

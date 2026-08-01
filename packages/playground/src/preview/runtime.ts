@@ -154,7 +154,7 @@ function projectLayers(configs: unknown[]): LayerProjection[] {
 }
 
 function isLayerType(value: unknown): value is LayerProjection['type'] {
-  return value === 'rect' || value === 'ellipse' || value === 'text' || value === 'image' || value === 'line'
+  return value === 'rect' || value === 'ellipse' || value === 'text' || value === 'image' || value === 'line' || value === 'curve'
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

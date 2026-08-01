@@ -12,6 +12,27 @@ const SVG_SOURCE = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"
 const FONT_PATH = createRequire(import.meta.url).resolve('@fontsource/abel/files/abel-latin-400-normal.woff')
 
 describe('Node.js 服务端导出', () => {
+  it('在真实 Canvas 中绘制二次和三次贝塞尔曲线', async () => {
+    const canvas = createCanvas(120, 80)
+    const poster = new CanvasPoster({ node: canvas })
+
+    await poster.draw([{
+      type: 'curve',
+      start: [10, 60],
+      segments: [
+        { type: 'quadratic', control: [30, 10], end: [50, 60] },
+        { type: 'cubic', control1: [65, 10], control2: [90, 10], end: [110, 60] },
+      ],
+      lineWidth: 4,
+      lineColor: '#ff0000',
+    }])
+
+    const context = canvas.getContext('2d') as unknown as { getImageData: (x: number, y: number, width: number, height: number) => { data: Uint8ClampedArray } }
+    expect(context.getImageData(30, 35, 1, 1).data[3]).toBeGreaterThan(0)
+    expect(context.getImageData(79, 23, 1, 1).data[3]).toBeGreaterThan(0)
+    expect(context.getImageData(5, 5, 1, 1).data[3]).toBe(0)
+  })
+
   it('在真实 Canvas 中绘制椭圆而非外接矩形', async () => {
     const canvas = createCanvas(100, 60)
     const poster = new CanvasPoster({ node: canvas })
