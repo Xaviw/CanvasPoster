@@ -164,7 +164,9 @@ test('按元素类型提示属性并将未知属性标为非阻断警告', async
   await page.getByRole('button', { name: '格式化配置' }).click()
   await editor.click()
   await page.keyboard.press('Control+Home')
-  await editor.getByText('src', { exact: true }).hover()
+  await editor.getByText('src', { exact: true }).click()
+  await page.keyboard.press('Control+K')
+  await page.keyboard.press('Control+I')
   await expect(page.locator('.monaco-hover').getByText('图片 URL、Data URL 或站点内相对路径。')).toBeVisible()
 
   await editor.click()
@@ -678,7 +680,9 @@ test('曲线段提供嵌套代码提示并从无效配置恢复', async ({ page 
   await expect(page.getByText('预览已更新')).toBeVisible()
   await expect(page.locator('.diagnostics')).toHaveCount(0)
   await page.getByRole('button', { name: '格式化配置' }).click()
-  await editor.getByText('control', { exact: true }).hover()
+  await editor.getByText('control', { exact: true }).click()
+  await page.keyboard.press('Control+K')
+  await page.keyboard.press('Control+I')
   await expect(page.locator('.monaco-hover').getByText('二次贝塞尔控制点 [x, y]。')).toBeVisible()
 })
 
